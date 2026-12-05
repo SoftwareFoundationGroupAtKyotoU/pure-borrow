@@ -8,7 +8,7 @@ Application code should import only the safe modules (no suffix); the linear-has
 - **No suffix**: the safe public API.
 - **`.Internal`**: the real definitions and `Unsafe*` constructors, hidden from Haddock; some escape hatches, such as `unsafeCastBO`, live only here.
 - **`.Unsafe`**: trusted escape hatches.
-  `Control.Monad.Borrow.Pure.BO.Unsafe` exports `BO (..)`, `Alias (..)`, `unsafeUnalias`, `unsafeMapAlias`, `unsafeCastAlias`, `reviveAlias`, and the conversions between `BO` and `IO`, linear `IO`, and `ST`; `Control.Monad.Borrow.Pure.Lifetime.Token.Unsafe` exports the token patterns, `LinearOnly`/`LinearOnlyWitness`, and `End` with its method.
+  `Control.Monad.Borrow.Pure.BO.Unsafe` exports `BO (..)`, `Alias (..)`, `unsafeUnalias`, `unsafeMapAlias`, `unsafeCastAlias`, `reviveAlias`, the `After`-discharging helpers (`restoreWithEnd`, `reviveAliasWithEnd#`, `endHere`, `withEndL`), and the conversions between `BO` and `IO`, linear `IO`, and `ST`; `Control.Monad.Borrow.Pure.Lifetime.Token.Unsafe` exports the token patterns, `LinearOnly`/`LinearOnlyWitness`, and `End` with its method.
   Import only the names you need, and treat every use as a proof obligation: write down the invariant it relies on and why it holds.
 
 ## An owner type

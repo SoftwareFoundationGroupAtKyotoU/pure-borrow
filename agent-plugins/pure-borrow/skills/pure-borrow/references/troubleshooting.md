@@ -121,6 +121,12 @@ Enable `ImpredicativeTypes`, pass continuations with `BlockArguments` (`reborrow
 `Mut α` cannot lift `a <: b` to `Mut α a <: Mut α b`, so `Subtype1 (Mut α) (Mut β)` and `upcast1` on `Mut` are rejected.
 For a type whose parameter is under a `Mut`, derive `(<:)` via `Generically` instead, which needs its lifetime to be the last argument, or write the instance by hand, as shown in [references/lifetimes.md](lifetimes.md).
 
+## `Cannot satisfy: multiplicity … <= …`
+
+`upcast` needs a function of multiplicity `p` to stand in for one of multiplicity `q`, which holds only when `p` is `One`, `q` is `Many`, or both are the same (`Many <= One` is rejected: an unrestricted function cannot be upcast into a linear one).
+Remember that the direction is reversed for a function appearing in a contravariant position, such as a callback argument.
+When `p` and `q` are distinct type variables, require the upcast itself in the signature, as in `((a %p -> b) <: (a %q -> b))`.
+
 ## `No instance for Generic (T x)` under a quantified constraint
 
 Deriving `(<:)` via `Generically`, or `Subtype1` via `Generically1`, needs one instance of linear-generics' `Generic` (or `Generic1`) that serves every choice of the last argument.

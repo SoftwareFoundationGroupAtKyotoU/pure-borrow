@@ -218,6 +218,8 @@ test-suite pure-borrow-test
     Data.Record.Linear.Borrow.Experimental.Split.TypingCases
     Data.Record.Linear.Borrow.Experimental.SplitSpec
     Data.Ref.LinearSpec
+    Data.Unique.Linear.TypingCases
+    Data.Unique.LinearSpec
     Data.Vector.Generic.Mutable.Growable.Linear.Borrow.Unrestricted.TypingCases
     Data.Vector.Generic.Mutable.Growable.Linear.Borrow.UnrestrictedSpec
     Data.Vector.Generic.Mutable.Linear.Borrow.Experimental.Multiplicity.TypingCases

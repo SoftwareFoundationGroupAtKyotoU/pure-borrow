@@ -22,10 +22,10 @@ import Control.Monad.Borrow.Pure.Lifetime.Token.Unsafe (
  )
 import Data.Vector.Mutable (RealWorld)
 import Data.Vector.Mutable qualified as MV
-import GHC.IO (unsafePerformIO)
 import GHC.TypeError
 import Generics.Linear (Generic (..), Generic1 (..), V1)
 import Prelude.Linear
+import System.IO.Unsafe (unsafePerformIO)
 import Unsafe.Linear qualified as Unsafe
 import Prelude qualified as NonLinear
 

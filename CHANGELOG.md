@@ -44,6 +44,8 @@ Most breaking changes close soundness holes that were reachable in 0.1.0.0 using
     ```
 
   Bind their results in `BO` (adding `α >= β` to helpers if needed), and `move` a shared projection before passing it to an unrestricted reader: `Ur content <- move Control.<$> getContents shared`.
+- `Data.Vector.Mutable.Linear.Borrow.fromMutable` is removed because it cloned an arbitrary `ST`/`IO` mutable vector outside `ST`/`IO`, breaking referential transparency; use `fromVector` for immutable vectors or `unsafeFromMutable` when transferring unique ownership of an initialized mutable buffer.
+- `Data.Unique.Linear.splitN` now returns a linear list `[UniqueSource]` instead of an unrestricted `Data.Vector.Vector UniqueSource` (which allowed duplicating a `UniqueSource`), and returns `[]` after consuming the source when `n <= 0`; `split3`, `split4`, and `split5` now accept a linearly bound `UniqueSource`.
 - `modifyBoxedVector` now requires `Movable a`, so its callback cannot leak a linearly owned value into the GC-owned result.
 - `modifyBoxedMVector` is renamed to `unsafeModifyBoxedMVector` with the same `Movable a` constraint; if it throws, the caller must not read or reuse the backing storage.
 - The multiplicity-polymorphic vector's `fromList` now requires `KnownMultiplicity p`; add this constraint to functions polymorphic in `p` that call it.
@@ -52,7 +54,7 @@ Most breaking changes close soundness holes that were reachable in 0.1.0.0 using
   Migrate mutable tables to `Data.HashMap.RobinHood.Mutable.Linear.Borrow`, where each removed mutating operation has a same-named counterpart, except that `new` is `empty`, `insertMany` is a fold over `insert`, and `InsertPlan`/`lookupForInsert`/`unsafeInsertPrepared` live in `Data.HashMap.RobinHood.Mutable.Linear.Borrow.Unsafe`.
 - `InsertPlan`, `lookupForInsert`, and `unsafeInsertPrepared` have moved from `Data.HashMap.RobinHood.Mutable.Linear.Borrow` to `Data.HashMap.RobinHood.Mutable.Linear.Borrow.Unsafe`, since reusing a plan on another table or after a mutation can read or write out of bounds.
   In application code, use `alter`/`alterF` (single lookup) or `lookup` followed by `insert`.
-- The key parameter of `Data.HashMap.RobinHood.Mutable.Linear.HashMap` now has a `nominal` role (matching the borrow-aware map), preventing `upcast` to a newtype key with a different `Hashable` instance.
+- The key parameter of `Data.HashMap.RobinHood.Mutable.Linear.HashMap` (and of `InsertPlan`) now has a `nominal` role (matching the borrow-aware map), preventing `upcast` or `coerce` to a newtype key with a different `Hashable` instance.
 
 #### Experimental modules, `.Unsafe`, and orphan overlap
 

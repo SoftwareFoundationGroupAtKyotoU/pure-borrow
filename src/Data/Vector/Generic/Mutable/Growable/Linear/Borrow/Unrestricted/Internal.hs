@@ -35,11 +35,11 @@ import Data.Vector.Generic.Mutable.Linear.Borrow.Unrestricted qualified as Fixed
 import Data.Vector.Generic.Mutable.Linear.Borrow.Unrestricted.Internal qualified as Fixed.Internal
 import Data.Vector.Mutable (RealWorld)
 import GHC.Exts qualified as GHC
-import GHC.IO (unsafePerformIO)
 import GHC.Stack (HasCallStack)
 import GHC.TypeError
 import Generics.Linear (Generic (..), Generic1 (..), V1)
 import Prelude.Linear hiding (getContents, head, last)
+import System.IO.Unsafe (unsafePerformIO)
 import Unsafe.Linear qualified as Unsafe
 import Prelude qualified as NonLinear
 

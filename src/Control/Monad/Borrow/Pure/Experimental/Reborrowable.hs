@@ -101,7 +101,6 @@ class (bor ~ WithLifetime bor (LifetimeOf bor)) => Reborrowable bor where
 instance Reborrowable (Mut α) where
   type LifetimeOf (Mut α) = α
   type WithLifetime (Mut α) β = Mut β
-  {-# SPECIALIZE instance Reborrowable (Mut α) #-}
   locally' = reborrowing'
   {-# INLINE locally' #-}
   locally = reborrowing
@@ -112,7 +111,6 @@ instance Reborrowable (Mut α) where
 instance Reborrowable (Share α) where
   type LifetimeOf (Share α) = α
   type WithLifetime (Share α) β = Share β
-  {-# SPECIALIZE instance Reborrowable (Share α) #-}
 
   -- 'move' for a shared borrow is the identity, so @sh@ is the caller's own occurrence and returning it directly would carry the defect in Note [Restoring a borrow must break its Core identity].
   -- Hand it back through 'reviveAlias' as the scalar delimiters do.

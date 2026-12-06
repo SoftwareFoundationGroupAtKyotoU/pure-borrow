@@ -56,12 +56,12 @@ import Control.Monad.Borrow.Pure.Affine (Affine (..), AsAffine (..))
 import Control.Monad.Borrow.Pure.Affine.Unsafe (unsafeAff)
 import Control.Monad.Borrow.Pure.BO
 import Control.Monad.Borrow.Pure.BO.Internal
-import Data.Kind (Constraint)
+import Data.Kind (Constraint, Type)
+import Data.Proxy (Proxy (..))
 import Data.Record.Linear.Borrow.Experimental.Utils (HasDeclaredField (..))
-import GHC.Base (Type, proxy#)
 import GHC.OverloadedLabels (IsLabel (..))
 import GHC.TypeError (ErrorMessage (..), Unsatisfiable, unsatisfiable)
-import GHC.TypeLits (KnownSymbol, Symbol, symbolVal')
+import GHC.TypeLits (KnownSymbol, Symbol, symbolVal)
 import Generics.Linear qualified as GL
 import Prelude.Linear hiding (All)
 import Unsafe.Linear qualified as Unsafe
@@ -173,10 +173,10 @@ mutRec .@ (#strs, #bool, #strs)
 -- error: Split record fields must be distinct, but got duplicate field: "strs"
 @
 
-In genral, '(.@)' accepts any /eliminator/ of a record borrow, which is typically one of the following:
+In general, '(.@)' accepts any /eliminator/ of a record borrow, which is typically one of the following:
 
-    1. A tuple of 'RecordLabel's without duplcations (currently 2 to 5 components), or
-    2. A heterogeneous list 'RecordLabels' of 'RecordLabel's, constructed with '(:#-)' and 'RNil', without duplcations on fields.
+    1. A tuple of 'RecordLabel's without duplications (currently 2 to 5 components), or
+    2. A heterogeneous list 'RecordLabels' of 'RecordLabel's, constructed with '(:#-)' and 'RNil', without duplications on fields.
 
 And fields not listed within the eliminator are not accessible after the split.
 The examples so far uses tuples as eliminators, but you can also use 'RecordLabels'  as follows:
@@ -185,12 +185,12 @@ The examples so far uses tuples as eliminators, but you can also use 'RecordLabe
 
 'RecordLabels' will be mapped to 'FieldBorrows' after the split, and you can also use '(:#-)' and 'RNil' for pattern-matching.
 
-Indeed, 'RecordLabel' itself is also a 'RecordEliminator', but if you are using `#f` syntax for constructing 'RecordLabel', you cannot use it with `.@` operator without type annotation because of the ambiguity.
+Indeed, 'RecordLabel' itself is also a 'RecordEliminator', but if you are using @#f@ syntax for constructing 'RecordLabel', you cannot use it with '(.@)' operator without type annotation because of the ambiguity.
 If you just want to access one field, you can use '(.#)' operator.
 -}
 
 instance (KnownSymbol field) => Show (RecordLabel' r '(field, a)) where
-  showsPrec d _ = showsPrec d $ symbolVal' @field proxy#
+  showsPrec d _ = showsPrec d $ symbolVal (Proxy @field)
 
 -- | This allows users to use @#f@ for constructing @'RecordLabel' a f v@.
 instance
@@ -228,7 +228,7 @@ instance IsRecordLabel' a (RecordLabel' a '(f, v)) f v where
   type ValueOf (RecordLabel' a '(f, v)) = v
 
 {- |
-A class for *eliminators* of record, which can split a borrow of the whole record into FieldBorrows of its fields.
+A class for /eliminators/ of record, which can split a borrow of the whole record into FieldBorrows of its fields.
 Typically, an eliminator is a tuple of 'RecordLabel's or heterogeneous 'RecordLabels'.
 -}
 class RecordEliminator elim a where
@@ -240,11 +240,11 @@ Divides a borrow of a record into multiple FieldBorrows of its fields, according
 
 Typically, @elim@ is one of the following:
 
-* A tuple of 'RecordLabel's without duplcations (currently 2 to 5 components):
+* A tuple of 'RecordLabel's without duplications (currently 2 to 5 components):
 
     @
     (.@) ::
-      a %1 ->
+      'Borrow' bk α a %1 ->
       ('RecordLabel' a f1 v1, 'RecordLabel' a f2 v2, 'RecordLabel' a f3 v3) %1 ->
       ('Borrow' bk α v1, 'Borrow' bk α v2, 'Borrow' bk α v3)
     @
@@ -253,9 +253,9 @@ Typically, @elim@ is one of the following:
 
     @
     (.@) ::
-      a %1 ->
-      'RecordLabels' '[ '(f1, v1), '(f2, v2), '(f3, v3), .. ] %1 ->
-      'FieldBorrows' '[ '(f1, v1), '(f2, v2), '(f3, v3) ]
+      'Borrow' bk α a %1 ->
+      'RecordLabels' a '[ '(f1, v1), '(f2, v2), '(f3, v3), .. ] %1 ->
+      'FieldBorrows' bk α '[ '(f1, v1), '(f2, v2), '(f3, v3), .. ]
     @
 -}
 (.@) :: (RecordEliminator elim a) => Borrow bk α a %1 -> elim %1 -> SplitBorrow elim bk α a
@@ -407,7 +407,7 @@ data LabelsOrBorrows h xs where
 {- |
 Heterogeneous record labels.
 The record type needs one constructor and an instance of linear-generics' t'Generics.Linear.Generic'.
-If the record type @a@ is clear from the context, you can construct it with '(':#-')' and 'RNil' with @OverloadedLabels@ extension:
+If the record type @a@ is clear from the context, you can construct it with '(:#-)' and 'RNil' with @OverloadedLabels@ extension:
 
 @
   {\-# LANGUAGE DataKinds, OverloadedLabels, TemplateHaskell, TypeFamilies #-\}
@@ -426,7 +426,7 @@ type RecordLabels a fs = LabelsOrBorrows (RecordLabelOf a) fs
 {- |
 Heterogeneous FieldBorrows.
 The record type needs one constructor and an instance of linear-generics' t'Generics.Linear.Generic'.
-If the record type @a@ is clear from the context, you can construct it with '(':#-')' and 'RNil' with @OverloadedLabels@ extension:
+If the record type @a@ is clear from the context, you can construct it with '(:#-)' and 'RNil' with @OverloadedLabels@ extension:
 
 @
 {\-# LANGUAGE DataKinds, OverloadedLabels, TemplateHaskell, TypeFamilies #-\}

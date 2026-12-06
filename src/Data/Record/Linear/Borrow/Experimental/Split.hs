@@ -1,7 +1,6 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE BlockArguments #-}
 {-# LANGUAGE DataKinds #-}
-{-# LANGUAGE DeriveAnyClass #-}
 {-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE FunctionalDependencies #-}
 {-# LANGUAGE KindSignatures #-}
@@ -11,7 +10,6 @@
 {-# LANGUAGE PolyKinds #-}
 {-# LANGUAGE QuantifiedConstraints #-}
 {-# LANGUAGE RoleAnnotations #-}
-{-# LANGUAGE TemplateHaskell #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UnboxedTuples #-}
 {-# LANGUAGE UndecidableInstances #-}
@@ -48,13 +46,12 @@ module Data.Record.Linear.Borrow.Experimental.Split (
 
 import Control.Monad.Borrow.Pure.BO (Lifetime)
 import Control.Monad.Borrow.Pure.BO.Internal
-import Data.Kind (Constraint)
+import Data.Kind (Constraint, Type)
 import Data.Record.Linear.Borrow.Experimental.Utils (HasDeclaredField (..))
-import GHC.Base (Multiplicity (..), Type)
+import GHC.Exts (Multiplicity (..))
 import GHC.OverloadedLabels (IsLabel (..))
 import GHC.TypeError (ErrorMessage (..), Unsatisfiable, unsatisfiable)
 import GHC.TypeLits (Symbol, TypeError)
-import Generics.Linear.TH
 import Prelude.Linear
 import Prelude.Linear.Generically qualified as GL
 import Unsafe.Linear qualified as Unsafe
@@ -113,11 +110,11 @@ Borrow-level field accessor.
 
 @
 {\-# LANGUAGE DataKinds, OverloadedLabels, TemplateHaskell, TypeFamilies #-\}
-import Generics.Linear.TH ('deriveGeneric')
+import Generics.Linear.TH ('Generics.Linear.TH.deriveGeneric')
 
 data MyRecord = MyRecord {field :: Ref Int, otherField :: Vector String}
 
-'deriveGeneric' ''MyRecord
+'Generics.Linear.TH.deriveGeneric' ''MyRecord
 
 recordBor :: 'Borrow' bk α MyRecord
 recordBor = ...
@@ -170,11 +167,11 @@ This can be derived generically by deriving 'GL.Generic' and then 'SplittableRec
 
 @
 {\-# LANGUAGE TemplateHaskell, DataKinds, TypeFamilies, LinearTypes #-\}
-import Generics.Linear.TH ('deriveGeneric')
+import Generics.Linear.TH ('Generics.Linear.TH.deriveGeneric')
 
 data MyRecord = MyRecord {field :: 'Data.Ref.Linear.Ref' 'Int', otherField :: 'Data.Vector.Mutable.Linear.Borrow.Vector' 'String'}
 
-'deriveGeneric' ''MyRecord
+'Generics.Linear.TH.deriveGeneric' ''MyRecord
 
 deriving anyclass instance 'SplittableRecord' MyRecord
 @
@@ -364,7 +361,7 @@ Skimming the value of a nonlinear (unrestricted) field.
 @record '+#' #field@ returns a pair of the /value/ of the @field@ of the @record@ and the original split record.
 The returned value of @field@ is wrapped by 'Ur' and can be used more than once.
 
-Mnenonic: '(+#)' you can use nonlinear field /more/ (@+@) than once.
+Mnemonic: '(+#)' you can use nonlinear field /more/ (@+@) than once.
 -}
 (+#) ::
   (SplittableRecord a, Lookup field fs ~ 'Just '( 'Many, Ur x)) =>
@@ -377,9 +374,3 @@ Mnenonic: '(+#)' you can use nonlinear field /more/ (@+@) than once.
 {-# INLINE (+#) #-}
 
 infix 9 -#, +#, !#
-
-data Hoge = Hoge {foo :: Int, bar :: Ur String, buz :: Bool}
-
-deriveGeneric ''Hoge
-
-deriving anyclass instance SplittableRecord Hoge

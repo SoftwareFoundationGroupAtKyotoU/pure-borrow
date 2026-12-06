@@ -12,14 +12,14 @@ module Data.Vector.Mutable.Linear.Borrow.Internal (
 ) where
 
 import Control.Monad qualified as NonLinear
-import Control.Monad.Borrow.Pure.BO
-import Control.Monad.Borrow.Pure.BO.Unsafe
-import Control.Monad.Borrow.Pure.Clone
-import Control.Monad.Borrow.Pure.Copyable
-import Control.Monad.Borrow.Pure.Lifetime.Token.Unsafe (
+import Control.Monad.Borrow.BO
+import Control.Monad.Borrow.Clone
+import Control.Monad.Borrow.Copyable
+import Control.Monad.Borrow.Lifetime.Token.Unsafe (
   LinearOnly (..),
   LinearOnlyWitness (..),
  )
+import Control.Monad.Borrow.Unsafe
 import Data.Vector.Mutable (RealWorld)
 import Data.Vector.Mutable qualified as MV
 import GHC.TypeError
@@ -80,18 +80,18 @@ instance
 
 {- | Each element is cloned through a shared borrow of it, with its own 'Clone', into a fresh vector.
 
-The original is only read, so any number of 'Control.Monad.Borrow.Pure.parBO' branches may clone the same vector at once, unless an element holds, in a lazy field, a call that is not evaluated yet and updates memory in place, such as linear-base's @Data.Array.Mutable.Linear.map@: see [Contents that are not evaluated yet]("Control.Monad.Borrow.Pure.Clone#lazy").
+The original is only read, so any number of 'Control.Monad.Borrow.Pure.parBO' branches may clone the same vector at once, unless an element holds, in a lazy field, a call that is not evaluated yet and updates memory in place, such as linear-base's @Data.Array.Mutable.Linear.map@: see [Contents that are not evaluated yet]("Control.Monad.Borrow.Clone#lazy").
 'Data.Vector.Mutable.Linear.Borrow.fromList' and the writes evaluate the elements themselves.
 -}
 instance (Clone a) => Clone (Vector a) where
   -- See Note [Cloning the contents of a shared borrow] in "Data.Ref.Linear.Internal".
-  clone :: forall α. Share α (Vector a) %1 -> BO α (Vector a)
+  clone :: forall α w. Share α (Vector a) %1 -> BO' w α (Vector a)
   clone = Unsafe.toLinear \(UnsafeAlias (Vector v)) -> unsafeSystemIOToBO do
     let !n = MV.length v
     !new <- MV.new n
     let go !i = NonLinear.when (i < n) do
           x <- MV.unsafeRead v i
-          copied <- unsafeBOToSystemIO (clone @a @α (UnsafeAlias x))
+          copied <- unsafeBOToSystemIO (clone @a @α @w (UnsafeAlias x))
           MV.unsafeWrite new i copied
           go (i + 1)
     go 0

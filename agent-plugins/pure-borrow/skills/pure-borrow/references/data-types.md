@@ -5,7 +5,7 @@
 | Class | Signature | Meaning |
 | --- | --- | --- |
 | `Copyable a` | `copy :: Borrow bk α a %1 -> a` | Pure copy out of a live borrow. Evaluating `copy` must finish copying every linear component and return the copy in WHNF, so the result never depends on the borrow staying alive; a nonlinear field may be shared as it is. |
-| `Clone a` | `clone :: Share α a %1 -> BO α a` | Effectful duplicate inside `BO`, so the copy stays linear. Works for mutable values too. |
+| `Clone a` | `clone :: Share α a %1 -> BO' w α a` | Effectful duplicate inside `BO'`, so the copy stays linear. Works for mutable values too. |
 | `Movable a` | `move :: a %1 -> Ur a` | Move an **owned** value onto the GC heap. Required when a container's elements leave linear ownership. |
 | `Consumable a` | `consume :: a %1 -> ()` | Release an owned value. Borrows (`Mut`, `Share`) are always `Consumable`; a `Lend` never is. |
 
@@ -57,7 +57,7 @@ Generic deriving needs linear-generics' `Generic` (from `Generics.Linear.TH`, no
 An immutable record:
 
 ```haskell
-import Control.Monad.Borrow.Pure.Clone (AsCopyable (..))
+import Control.Monad.Borrow.Clone (AsCopyable (..))
 import Data.Unrestricted.Linear (AsMovable (..))
 import Generics.Linear.TH (deriveGeneric)
 import Prelude.Linear.Generically (Generically (..))
@@ -143,7 +143,7 @@ deriving via Generically Tagged instance Consumable Tagged
 
 Without any generic instance, hand-roll `Consumable` and `Dupable`, which are ordinary pattern matches: drop or share the nonlinear fields, and handle the linear ones.
 Hand-roll `Clone` or `Copyable` of a newtype over a tuple from the instances of its components: split the borrow with `splitPair` after `coerceShare` or `upcast`, then `clone` or `copy` each component.
-Never look inside the borrow itself, which only the trusted `Control.Monad.Borrow.Pure.BO.Unsafe` module allows.
+Never look inside the borrow itself, which only the trusted `Control.Monad.Borrow.Unsafe` module allows.
 
 ## Splitting borrows of your own types
 
@@ -161,7 +161,7 @@ deriveGenericAnd1 ''Pair
 
 deriving anyclass instance DistributesAlias Pair
 
-bumpBoth :: Mut α (Pair (Ref Int)) %1 -> BO α ()
+bumpBoth :: Mut α (Pair (Ref Int)) %1 -> BO' w α ()
 bumpBoth mp = case split mp of
   Pair ml mr -> Control.do
     ml <- RefB.modify (+ 1) ml
@@ -197,7 +197,7 @@ deriveGenericAnd1 ''Labelled
 
 deriving anyclass instance DistributesAlias Labelled
 
-bumpLabelled :: Mut α (Labelled (Ref Int)) %1 -> BO α (Ur Text)
+bumpLabelled :: Mut α (Labelled (Ref Int)) %1 -> BO' w α (Ur Text)
 bumpLabelled ml = case split ml of
   Labelled label mref -> Control.do
     mref <- RefB.modify (+ 1) mref
@@ -235,7 +235,7 @@ instance Generic1 Named where
 
 deriving anyclass instance DistributesAlias Named
 
-bumpNamed :: Mut α (Named (Ref Int)) %1 -> BO α (Ur Text)
+bumpNamed :: Mut α (Named (Ref Int)) %1 -> BO' w α (Ur Text)
 bumpNamed ml = case split ml of
   Named label mref -> Control.do
     mref <- RefB.modify (+ 1) mref

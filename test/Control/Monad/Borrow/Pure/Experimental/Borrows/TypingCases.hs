@@ -18,9 +18,9 @@ module Control.Monad.Borrow.Pure.Experimental.Borrows.TypingCases (
 ) where
 
 import Control.Functor.Linear qualified as Control
-import Control.Monad.Borrow.Pure.Affine
-import Control.Monad.Borrow.Pure.BO
-import Control.Monad.Borrow.Pure.Experimental.Borrows
+import Control.Monad.Borrow.Affine
+import Control.Monad.Borrow.BO
+import Control.Monad.Borrow.Experimental.Borrows
 import Data.Ref.Linear qualified as Ref
 import Prelude.Linear
 

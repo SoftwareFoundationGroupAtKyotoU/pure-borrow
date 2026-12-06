@@ -7,7 +7,7 @@
 {- | A copy of "Control.Monad.Borrow.Pure.OrderingSpec.Owners", built with @-fno-state-hack@: owners handed back after a scope, one kernel per path.
 
 Without the state hack, GHC floats code out of a state-threaded lambda, so only a data dependency on the end of the scope keeps an owner read in the scope's 'After' after the scope's writes.
-With 'Control.Monad.Borrow.Pure.Lifetime.Token.withEnd' strict in a nullary 'Control.Monad.Borrow.Pure.Lifetime.Token.EndToken', the @srunBO@ kernels of this copy returned @(0, 0)@.
+With 'Control.Monad.Borrow.Lifetime.Token.withEnd' strict in a nullary 'Control.Monad.Borrow.Lifetime.Token.EndToken', the @srunBO@ kernels of this copy returned @(0, 0)@.
 Keep this copy identical to the original.
 
 Each kernel duplicates a reference before the scope, captures the first copy in the scope, bumps it through a borrow, reclaims it in the scope's 'After' (or the path's equivalent) and frees it; the second copy is freed as is.
@@ -17,7 +17,7 @@ Every kernel comes in two flavours.
 'realDup' duplicates with the library's 'dup2'.
 'oldDup' is a verbatim copy of the 0.1.0.0 'Dupable (Ref a)': a pure read of the reference that hands the same reference back, standing for any owner-level operation of that shape.
 With it, a free of the reclaimed owner is syntactically the read 'oldDup' made before the scope, so only the barrier inside 'reclaim' keeps the two apart.
-See Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Pure.BO.Internal".
+See Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Internal".
 -}
 module PureBorrow.NoStateHack.Owners (
   ownerKernels,
@@ -26,9 +26,9 @@ module PureBorrow.NoStateHack.Owners (
 ) where
 
 import Control.Functor.Linear qualified as Control
+import Control.Monad.Borrow.Experimental.Borrows qualified as Borrows
+import Control.Monad.Borrow.Lifetime.Token (EndToken, withEnd)
 import Control.Monad.Borrow.Pure
-import Control.Monad.Borrow.Pure.Experimental.Borrows qualified as Borrows
-import Control.Monad.Borrow.Pure.Lifetime.Token (EndToken, withEnd)
 import Control.Syntax.DataFlow qualified as DataFlow
 import Data.Ref.Linear qualified as Ref
 import Data.Ref.Linear.Borrow qualified as RefB

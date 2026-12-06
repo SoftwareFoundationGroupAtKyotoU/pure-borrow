@@ -13,7 +13,7 @@
 {-# OPTIONS_GHC -Wno-redundant-constraints #-}
 {-# OPTIONS_HADDOCK hide #-}
 
-module Control.Monad.Borrow.Pure.Lifetime.Token.Internal (
+module Control.Monad.Borrow.Lifetime.Token.Internal (
   -- * Tokens
 
   -- The newtype constructors stay in this module: see Note [Tokens are opaque values].
@@ -41,8 +41,8 @@ module Control.Monad.Borrow.Pure.Lifetime.Token.Internal (
 ) where
 
 import Control.Functor.Linear qualified as Control
-import Control.Monad.Borrow.Pure.Affine.Internal
-import Control.Monad.Borrow.Pure.Lifetime.Internal
+import Control.Monad.Borrow.Affine.Internal
+import Control.Monad.Borrow.Lifetime.Internal
 import Data.Coerce.Directed.Unsafe
 import Data.Functor.Linear qualified as Data
 import Data.Kind (Constraint, Type)
@@ -147,11 +147,11 @@ newtype EndToken (α :: Lifetime) = UnsafeEndToken TokenRep
 
 {- | Build an 'EndToken', or match an unrestricted one.
 
-A delimiter that discharges an 'After' with 'UnsafeEnd' can hand an owner back before the writes of its scope; take the token from the state thread instead, with @Control.Monad.Borrow.Pure.BO.Unsafe.endHere@ or @restoreWithEnd@.
+A delimiter that discharges an 'After' with 'UnsafeEnd' can hand an owner back before the writes of its scope; take the token from the state thread instead, with @Control.Monad.Borrow.Unsafe.endHere@ or @restoreWithEnd@.
 -}
 pattern UnsafeEnd :: EndToken α
--- The bang is what evaluates the token, which 'Control.Monad.Borrow.Pure.BO.Internal.reviveOwner' relies on: matching a newtype constructor does not.
--- See Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Pure.BO.Internal" for the ordering a constant token forgoes.
+-- The bang is what evaluates the token, which 'Control.Monad.Borrow.Internal.reviveOwner' relies on: matching a newtype constructor does not.
+-- See Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Internal" for the ordering a constant token forgoes.
 pattern UnsafeEnd <- UnsafeEndToken !_
   where
     UnsafeEnd = UnsafeEndToken tokenRep
@@ -190,7 +190,7 @@ instance
 
 -- | End a lifetime, returning the evidence that it has ended.
 endLifetime :: Now (Al i) %1 -> (Ur (EndToken (Al i)))
--- Opaque, so that the token is the result of a call on the given 'Now' rather than a constant, and with the 'Now' that 'execBO' hands back depends on the lifetime's effects: see Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Pure.BO.Internal".
+-- Opaque, so that the token is the result of a call on the given 'Now' rather than a constant, and with the 'Now' that 'execBO' hands back depends on the lifetime's effects: see Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Internal".
 -- The same value is handed on: see Note [Tokens are opaque values].
 {-# OPAQUE endLifetime #-}
 endLifetime (UnsafeNowToken rep) = case unrestrictRep rep of
@@ -228,7 +228,7 @@ unAfter (After r) = r
 A bottom token, which anyone can write, fails at the first 'Control.Monad.Borrow.Pure.reclaim' it reaches, instead of handing back a resource whose borrows are still live.
 -}
 withEnd :: forall α r. EndToken α -> After α r %1 -> r
--- The token is left unevaluated here: see Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Pure.BO.Internal".
+-- The token is left unevaluated here: see Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Internal".
 {-# INLINE withEnd #-}
 withEnd end (After a) = Unsafe.toLinear (withDict @(End α) end) a
 
@@ -288,8 +288,8 @@ The library hands each token out as the result of a call the optimizer cannot se
 Inside those functions the tokens are constants; the call is what hides them.
 But forcing a value of a type whose only constructor is nullary tells GHC which value it is, and GHC then puts the constructor in place of the variable.
 User code forces a token without meaning to: a bang pattern, linear-base's @$!@, a strict field of a record, or a module compiled with @Strict@ does it.
-This happened: after @case dup2 lin of (!l1, !l2)@, @Ref.new seed l1@ and @Ref.new seed l2@ became one reference, and a function that allocated a reference or a vector from a forced token handed out the same one on every call (the kernels of @Control.Monad.Borrow.Pure.Lifetime.TokenSpec@).
-A forced 'Now' made the 'EndToken' that 'endLifetime' derives from it a top-level constant shared by every lifetime, and a forced 'EndToken' let a reclaimed owner be read before the scope's writes (Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Pure.BO.Internal").
+This happened: after @case dup2 lin of (!l1, !l2)@, @Ref.new seed l1@ and @Ref.new seed l2@ became one reference, and a function that allocated a reference or a vector from a forced token handed out the same one on every call (the kernels of @Control.Monad.Borrow.Lifetime.TokenSpec@).
+A forced 'Now' made the 'EndToken' that 'endLifetime' derives from it a top-level constant shared by every lifetime, and a forced 'EndToken' let a reclaimed owner be read before the scope's writes (Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Internal").
 No pragma on the library's functions prevents this: with such tokens and every @NOINLINE@ of the library turned into @OPAQUE@, the same kernels failed, since the allocation is a call on constants whatever GHC knows about its callee.
 
 'TokenRep' has no equations, so GHC knows no constructor of it: a @case@ on one has only a default alternative, and forcing a token tells GHC nothing, so two forced tokens stay two different variables.
@@ -305,12 +305,12 @@ One that built its result from 'tokenRep' would return a constant however unknow
 This happened as well: 'newLifetime' built its 'Now' from a constant, so a 'Control.Monad.Borrow.Pure.runBO' whose action has no free variables depended on nothing but constants, and GHC made the whole run one top-level constant.
 Every call of a function that allocated a reference with such a run got the same reference.
 A function that returns two tokens cannot hand its argument on twice, since two tokens that are one variable are one expression, and allocations made with them merge: it must be @NOINLINE@ and applied through 'noinline', as 'dup2' is.
-Only such a function, a lambda applied through 'noinline', as in 'withLinearly#', or an @OPAQUE@ function that takes no token, as 'reviveAliasWithEnd#' and 'endHere' in "Control.Monad.Borrow.Pure.BO.Internal" are, may build a token from 'tokenRep'.
+Only such a function, a lambda applied through 'noinline', as in 'withLinearly#', or an @OPAQUE@ function that takes no token, as 'reviveAliasWithEnd#' and 'endHere' in "Control.Monad.Borrow.Internal" are, may build a token from 'tokenRep'.
 
 The newtype constructors are not exported, even to the rest of the library.
 The three tokens have one representation, so wherever the constructors are in scope 'Data.Coerce.coerce' and 'Data.Coerce.Directed.upcast' turn a 'Now' into the 'EndToken' of its own lifetime, or an 'EndToken' into a 'Linearly'.
 The patterns 'UnsafeLinearly', 'UnsafeNow' and 'UnsafeEnd' build a token and match an unrestricted one.
-GHC does not let a pattern synonym match a linearly bound value, so a linear 'Linearly' is dropped with 'consume', a 'Now' with @'consume' ('aff' now)@, and a linear 'EndToken' is used up by @withEndL@ in "Control.Monad.Borrow.Pure.BO.Unsafe".
+GHC does not let a pattern synonym match a linearly bound value, so a linear 'Linearly' is dropped with 'consume', a 'Now' with @'consume' ('aff' now)@, and a linear 'EndToken' is used up by @withEndL@ in "Control.Monad.Borrow.Unsafe".
 
 Forcing a token costs a call.
 GHC cannot rule out that a value of type 'TokenRep' is a function, so it evaluates one through the runtime's generic entry, @stg_ap_0_fast@, rather than by testing the tag of the pointer.

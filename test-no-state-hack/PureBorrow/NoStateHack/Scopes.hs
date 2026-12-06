@@ -6,7 +6,7 @@
 
 {- | Owners reclaimed in a scope's 'After', built with @-fno-state-hack@ (the round-3 ownership review's probe).
 
-With 'Control.Monad.Borrow.Pure.Lifetime.Token.withEnd' strict in a nullary 'Control.Monad.Borrow.Pure.Lifetime.Token.EndToken', the 'srunBO' kernels here returned 0 and 'ownerGivenAway' handed back a freed reference.
+With 'Control.Monad.Borrow.Lifetime.Token.withEnd' strict in a nullary 'Control.Monad.Borrow.Lifetime.Token.EndToken', the 'srunBO' kernels here returned 0 and 'ownerGivenAway' handed back a freed reference.
 
 Every kernel bumps a reference through a borrow and reads the reclaimed owner in the scope's 'After'; the scope's result is then forced before more effects run, so that the 'After' is not applied in tail position.
 Each is expected to return 1, and 'ownerTwice' @(100, 1)@.
@@ -18,9 +18,9 @@ Only safe modules are imported.
 module PureBorrow.NoStateHack.Scopes (kernels, ownerTwice, ownerGivenAway) where
 
 import Control.Functor.Linear qualified as Control
+import Control.Monad.Borrow.BO (evaluateBO)
+import Control.Monad.Borrow.Experimental.Borrows qualified as Borrows
 import Control.Monad.Borrow.Pure
-import Control.Monad.Borrow.Pure.BO (evaluateBO)
-import Control.Monad.Borrow.Pure.Experimental.Borrows qualified as Borrows
 import Control.Syntax.DataFlow qualified as DataFlow
 import Data.Ref.Linear qualified as Ref
 import Data.Ref.Linear.Borrow qualified as RefB

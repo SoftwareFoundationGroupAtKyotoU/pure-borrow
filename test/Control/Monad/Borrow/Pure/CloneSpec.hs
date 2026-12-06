@@ -12,9 +12,9 @@ module Control.Monad.Borrow.Pure.CloneSpec (
 import Control.Exception (TypeError, displayException, evaluate, try)
 import Control.Functor.Linear qualified as Control
 import Control.Monad.Borrow.Pure
-import Control.Monad.Borrow.Pure.BO.Unsafe (Alias (UnsafeAlias))
 import Control.Monad.Borrow.Pure.Clone.TypingCases
 import Control.Monad.Borrow.Pure.CloneSpec.ArrayLoops qualified as ArrayLoops
+import Control.Monad.Borrow.Unsafe (Alias (UnsafeAlias))
 import Data.Array.Mutable.Linear (Array)
 import Data.Array.Mutable.Linear qualified as LA
 import Data.Complex (Complex)
@@ -395,14 +395,14 @@ test_clone =
         assertDeferredTypeError "Clone DupableOnly" vectorOfDupableOnly
     ]
 
-{- | The example of a hand-written instance in the header of "Control.Monad.Borrow.Pure.Clone" is the library's instance for arrays, line for line, so that the example compiles and does what the tests above check.
+{- | The example of a hand-written instance in the header of "Control.Monad.Borrow.Clone" is the library's instance for arrays, line for line, so that the example compiles and does what the tests above check.
 
 It reads the source, relative to the package directory, where @cabal test@ runs the suite.
 -}
 test_cloneExample :: TestTree
 test_cloneExample =
   testCase "the hand-written example in the Clone documentation is the library's instance" do
-    source <- NonLinear.lines NonLinear.<$> NonLinear.readFile "src/Control/Monad/Borrow/Pure/Clone.hs"
+    source <- NonLinear.lines NonLinear.<$> NonLinear.readFile "src/Control/Monad/Borrow/Clone.hs"
     let example =
           NonLinear.map untrack
             NonLinear.. NonLinear.takeWhile (List.isPrefixOf ">")

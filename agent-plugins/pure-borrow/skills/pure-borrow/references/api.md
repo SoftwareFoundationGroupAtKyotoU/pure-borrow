@@ -1,6 +1,6 @@
 # Core API by task
 
-Signatures are those of the version this skill documents (`Control.Monad.Borrow.Pure`, plus `Control.Monad.Borrow.Pure.BO` for the lower-level ones marked *BO*).
+Signatures are those of the version this skill documents (`Control.Monad.Borrow` / `Control.Monad.Borrow.Pure`, plus `Control.Monad.Borrow.BO` for the lower-level ones marked *BO* and `Control.Monad.Borrow.IO` for effectful runners marked *IO*).
 Always check the Haddock of the installed version when in doubt.
 
 ## Types
@@ -11,7 +11,12 @@ type (/\) :: Lifetime -> Lifetime -> Lifetime   -- meet: the longest lifetime sh
 type (<=) :: Lifetime -> Lifetime -> Constraint  -- class: α is a sublifetime of β
 type α >= β = β <= α
 
-type BO :: Lifetime -> Type -> Type             -- computations during α; a control monad (abstract)
+type BO' :: Type -> Lifetime -> Type -> Type    -- world-polymorphic computations during α; a control monad (abstract)
+data Pure                                       -- world tag for pure borrowing
+type BO  = BO' Pure                             -- pure borrowing computations
+type BIO = BO' RealWorld                        -- borrowing computations sequenced in IO
+class Impure w                                  -- worlds that allow IO via MonadIO (RealWorld; Pure is Unsatisfiable)
+class Forkable w                                -- worlds that allow parBO / Par / divide-and-conquer (Pure, RealWorld)
 newtype After α a = After ((End α) => a)        -- post-processing once α has ended
 type End :: Lifetime -> Constraint              -- class: evidence that α has ended
 
@@ -25,19 +30,27 @@ data Linearly           -- linearity witness: Dupable, Consumable, never Movable
 class LinearOnly a      -- values that only exist in a linear context: owners, Mut, Linearly
 ```
 
-## Running `BO`
+## Running `BO` and `BIO`
 
 ```haskell
 linearly     :: Movable a => (Linearly %1 -> a) %1 -> a
 runBO        :: Linearly %1 -> (forall α. BO α (After α a)) %1 -> a
 runBO_       :: Linearly %1 -> (forall α. BO α a) %1 -> a
 runBOLend    :: Linearly %1 -> (forall α. BO α (Lend α a)) %1 -> a
-pureAfter    :: ((End α) => a) %1 -> BO α (After α a)
+pureAfter    :: ((End α) => a) %1 -> BO' w α (After α a)
 modifyBO     :: a %1 -> Linearly %1 -> (forall α. Mut α a %1 -> BO α r) %1 -> (r, a)
 modifyBO_    :: a %1 -> Linearly %1 -> (forall α. Mut α a %1 -> BO α ()) %1 -> a
 modifyLinearOnlyBO  :: LinearOnly a => a %1 -> (forall α. Mut α a %1 -> BO α r) %1 -> (r, a)
 modifyLinearOnlyBO_ :: LinearOnly a => a %1 -> (forall α. Mut α a %1 -> BO α ()) %1 -> a
-evaluateBO   :: a %1 -> BO α a                                     -- BO
+evaluateBO   :: a %1 -> BO' w α a                                  -- BO
+
+runBIO       :: (forall α. BIO α (After α a)) %1 -> L.IO a         -- IO
+runBIO_      :: (forall α. BIO α a) %1 -> L.IO a                   -- IO
+runBIOLend   :: (forall α. BIO α (Lend α a)) %1 -> L.IO a          -- IO
+withBIO      :: (forall α. BIO α (After α (Ur a))) -> IO a         -- IO
+execBIO      :: BIO α a %1 -> Now α %1 -> L.IO (Now α, a)          -- IO
+liftBO       :: Forkable w => BO α a %1 -> BO' w α a               -- IO
+-- instance Impure w => MonadIO (BO' w α) (liftSystemIOU, liftSystemIO, fromSystemIO)
 ```
 
 ## Linearity witnesses
@@ -46,17 +59,17 @@ evaluateBO   :: a %1 -> BO α a                                     -- BO
 dup           :: Dupable a => a %1 -> (a, a)          -- works on Linearly
 consume       :: Consumable a => a %1 -> ()
 withLinearly  :: LinearOnly a => a %1 -> (Linearly, a)
-askLinearly   :: BO α Linearly
-asksLinearly  :: (Linearly %1 -> r) %1 -> BO α r
-asksLinearlyM :: (Linearly %1 -> BO α r) %1 -> BO α r
-nowStatic     :: BO α (Now Static)                 -- BO; produced inside a linear computation
+askLinearly   :: BO' w α Linearly
+asksLinearly  :: (Linearly %1 -> r) %1 -> BO' w α r
+asksLinearlyM :: (Linearly %1 -> BO' w α r) %1 -> BO' w α r
+nowStatic     :: BO' w α (Now Static)                 -- BO; produced inside a linear computation
 ```
 
 ## Borrowing and reclaiming
 
 ```haskell
-borrowM         :: a %1 -> BO α (Mut α a, Lend α a)
-borrowLinearlyM :: (Linearly %1 -> a) %1 -> BO α (Mut α a, Lend α a)
+borrowM         :: a %1 -> BO' w α (Mut α a, Lend α a)
+borrowLinearlyM :: (Linearly %1 -> a) %1 -> BO' w α (Mut α a, Lend α a)
 borrow          :: a %1 -> Linearly %1 -> (Mut α a, Lend α a)     -- BO; lifetime chosen by the caller
 share           :: Borrow bk α a %1 -> Ur (Share α a)
 reclaim         :: (End α) => Lend α a %1 -> a
@@ -66,25 +79,25 @@ reclaim'        :: Lend α a %1 -> After α a
 ## Sublifetime scopes
 
 ```haskell
-reborrowing  :: Mut α a %1 -> (forall β. Mut (β /\ α) a %1 -> BO (β /\ α') r) %1 -> BO α' (r, Mut α a)
-reborrowing_ :: Consumable r => Mut α a %1 -> (forall β. Mut (β /\ α) a %1 -> BO (β /\ α') r) %1 -> BO α' (Mut α a)
-reborrowing' :: Mut α a %1 -> (forall β. Mut (β /\ α) a %1 -> BO (β /\ α') (After β r)) %1 -> BO α' (r, Mut α a)
-(<%~)        :: (forall β. Mut (β /\ α) a %1 -> BO (β /\ α') r) %1 -> Mut α a %1 -> BO α' (r, Mut α a)
-(<%=)        :: (forall β. Mut (β /\ α) a %1 -> BO (β /\ α') ()) %1 -> Mut α a %1 -> BO α' (Mut α a)
+reborrowing  :: Mut α a %1 -> (forall β. Mut (β /\ α) a %1 -> BO' w (β /\ α') r) %1 -> BO' w α' (r, Mut α a)
+reborrowing_ :: Consumable r => Mut α a %1 -> (forall β. Mut (β /\ α) a %1 -> BO' w (β /\ α') r) %1 -> BO' w α' (Mut α a)
+reborrowing' :: Mut α a %1 -> (forall β. Mut (β /\ α) a %1 -> BO' w (β /\ α') (After β r)) %1 -> BO' w α' (r, Mut α a)
+(<%~)        :: (forall β. Mut (β /\ α) a %1 -> BO' w (β /\ α') r) %1 -> Mut α a %1 -> BO' w α' (r, Mut α a)
+(<%=)        :: (forall β. Mut (β /\ α) a %1 -> BO' w (β /\ α') ()) %1 -> Mut α a %1 -> BO' w α' (Mut α a)
 
-sharing      :: Mut α a %1 -> (forall β. Share (β /\ α) a -> BO (β /\ α') r) %1 -> BO α' (r, Mut α a)
-sharing_     :: Consumable r => Mut α a %1 -> (forall β. Share (β /\ α) a -> BO (β /\ α') r) %1 -> BO α' (Mut α a)
-sharing'     :: Mut α a %1 -> (forall β. Share (β /\ α) a -> BO (β /\ α') (After β r)) %1 -> BO α' (r, Mut α a)
-(<$~)        :: (forall β. Share (β /\ α) a -> BO (β /\ α') r) %1 -> Mut α a %1 -> BO α' (r, Mut α a)
-(<$=)        :: (forall β. Share (β /\ α) a -> BO (β /\ α') ()) %1 -> Mut α a %1 -> BO α' (Mut α a)
+sharing      :: Mut α a %1 -> (forall β. Share (β /\ α) a -> BO' w (β /\ α') r) %1 -> BO' w α' (r, Mut α a)
+sharing_     :: Consumable r => Mut α a %1 -> (forall β. Share (β /\ α) a -> BO' w (β /\ α') r) %1 -> BO' w α' (Mut α a)
+sharing'     :: Mut α a %1 -> (forall β. Share (β /\ α) a -> BO' w (β /\ α') (After β r)) %1 -> BO' w α' (r, Mut α a)
+(<$~)        :: (forall β. Share (β /\ α) a -> BO' w (β /\ α') r) %1 -> Mut α a %1 -> BO' w α' (r, Mut α a)
+(<$=)        :: (forall β. Share (β /\ α) a -> BO' w (β /\ α') ()) %1 -> Mut α a %1 -> BO' w α' (Mut α a)
 
-srunBO       :: (forall α. BO (α /\ β) (After α a)) %1 -> BO β a    -- run in an ephemeral sublifetime
-srunBO_      :: (forall α. BO (α /\ β) a) %1 -> BO β a
-reborrow     :: (α >= β) => Mut α a %1 -> (Mut β a, Lend β (Mut α a))   -- BO; manual form
+srunBO       :: (forall α. BO' w (α /\ β) (After α a)) %1 -> BO' w β a    -- run in an ephemeral sublifetime
+srunBO_      :: (forall α. BO' w (α /\ β) a) %1 -> BO' w β a
+reborrow     :: (α >= β) => Mut α a %1 -> (Mut β a, Lend β (Mut α a))     -- BO; manual form
 ```
 
 Note that the `sharing` continuation receives the `Share` unrestricted (plain `->`), while the `reborrowing` continuation receives the `Mut` linearly.
-`Control.Monad.Borrow.Pure.Experimental.Reborrowable` generalises both as `locally`, `locally_`, `locally'`.
+`Control.Monad.Borrow.Experimental.Reborrowable` generalises both as `locally`, `locally_`, `locally'`.
 
 ## Subtyping and lifetimes
 
@@ -104,7 +117,7 @@ neverEnds   :: (HasCallStack, End Static) => a
 ```haskell
 class Copyable a where copy :: Borrow bk α a %1 -> a
 copyMut :: Copyable a => Mut α a %1 -> Ur a
-class Clone a where clone :: Share α a %1 -> BO α a
+class Clone a where clone :: Share α a %1 -> BO' w α a
 ```
 
 ## Splitting
@@ -122,11 +135,11 @@ Use `splitPair`/`splitEither` for tuples and `Either`.
 ## Parallelism
 
 ```haskell
-parBO   :: BO α a %1 -> BO α b %1 -> BO α (a, b)
-newtype Par α a = Par (BO α a)     -- Data/Control Applicative whose (<*>) runs both sides in parallel
-runPar  :: Par α a %1 -> BO α a
-mapConcurrentlyOf :: Traversal s t a b -> (a %1 -> BO α b) -> s %1 -> BO α t
-forConcurrentlyOf :: Traversal s t a b -> s %1 -> (a %1 -> BO α b) -> BO α t
+parBO   :: Forkable w => BO' w α a %1 -> BO' w α b %1 -> BO' w α (a, b)
+newtype Par w α a = Par (BO' w α a)     -- Data/Control Applicative (when Forkable w) whose (<*>) runs both sides in parallel
+runPar  :: Par w α a %1 -> BO' w α a
+mapConcurrentlyOf :: Forkable w => Traversal s t a b -> (a %1 -> BO' w α b) -> s %1 -> BO' w α t
+forConcurrentlyOf :: Forkable w => Traversal s t a b -> s %1 -> (a %1 -> BO' w α b) -> BO' w α t
 ```
 
 ## Re-exported linear-base classes

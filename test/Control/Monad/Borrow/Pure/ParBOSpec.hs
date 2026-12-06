@@ -2,7 +2,7 @@
 {-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
-{- | Exception behaviour of 'parBO'. See Note [parBO and exceptions] in "Control.Monad.Borrow.Pure.BO.Internal".
+{- | Exception behaviour of 'parBO'. See Note [parBO and exceptions] in "Control.Monad.Borrow.Internal".
 
 Branches wait with 'threadDelay' rather than spinning, because a loop that never allocates cannot be interrupted.
 Every timed wait catches 'ErrorCall' only: a 'try' for 'SomeException' inside 'timeout' would swallow the 'Timeout' itself.
@@ -15,7 +15,7 @@ import Control.Concurrent (ThreadId, forkIO, myThreadId, newEmptyMVar, putMVar, 
 import Control.Exception (ErrorCall (..), SomeException, catch, evaluate, throwIO, try, uninterruptibleMask_)
 import Control.Monad (filterM, forM_, replicateM_, void)
 import Control.Monad.Borrow.Pure (BO, linearly, parBO, runBO_)
-import Control.Monad.Borrow.Pure.BO.Unsafe (unsafeSystemIOToBO)
+import Control.Monad.Borrow.Unsafe (unsafeSystemIOToBO)
 import Data.Functor.Linear qualified as Data
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.List (isSuffixOf)

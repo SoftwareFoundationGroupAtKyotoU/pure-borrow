@@ -2,8 +2,8 @@
 {-# LANGUAGE MagicHash #-}
 {-# LANGUAGE UnboxedTuples #-}
 
-module Control.Monad.Borrow.Pure.Utils (
-  module Control.Monad.Borrow.Pure.Utils,
+module Control.Monad.Borrow.Utils (
+  module Control.Monad.Borrow.Utils,
 ) where
 
 import Data.Coerce (Coercible)
@@ -52,7 +52,7 @@ This is ordinary strict evaluation, not a precise exception-ordering primitive.
 -}
 evaluateStored :: a -> IO a
 {-# INLINE evaluateStored #-}
--- See Note [Demand stays inside a BO run] in "Control.Monad.Borrow.Pure.BO.Internal".
+-- See Note [Demand stays inside a BO run] in "Control.Monad.Borrow.Internal".
 evaluateStored a = IO \s -> case lazy a of !evaluated -> (# s, evaluated #)
 
 {- | A single-use construction stream that evaluates each element before yielding it.

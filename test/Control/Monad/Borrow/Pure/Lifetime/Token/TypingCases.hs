@@ -9,9 +9,9 @@ module Control.Monad.Borrow.Pure.Lifetime.Token.TypingCases (
 ) where
 
 -- The token modules are imported whole, so that a constructor any of them exported would be in scope.
-import Control.Monad.Borrow.Pure.Lifetime.Token
-import Control.Monad.Borrow.Pure.Lifetime.Token.Internal
-import Control.Monad.Borrow.Pure.Lifetime.Token.Unsafe
+import Control.Monad.Borrow.Lifetime.Token
+import Control.Monad.Borrow.Lifetime.Token.Internal
+import Control.Monad.Borrow.Lifetime.Token.Unsafe
 import Data.Coerce (coerce)
 import Data.Coerce.Directed (upcast)
 import GHC.Exts (Any)

@@ -22,9 +22,9 @@ module Data.Ref.Linear.Unlifted.Internal (
   atomicModify#,
 ) where
 
-import Control.Monad.Borrow.Pure.Lifetime.Token
-import Control.Monad.Borrow.Pure.Lifetime.Token.Unsafe (LinearOnly (..), LinearOnlyWitness (..))
-import Control.Monad.Borrow.Pure.Utils (lseq#)
+import Control.Monad.Borrow.Lifetime.Token
+import Control.Monad.Borrow.Lifetime.Token.Unsafe (LinearOnly (..), LinearOnlyWitness (..))
+import Control.Monad.Borrow.Utils (lseq#)
 import GHC.Exts
 import GHC.Exts qualified as GHC
 import GHC.IO qualified as SystemIO
@@ -67,13 +67,13 @@ A bang, or a strict field, on the stored value would let GHC make every function
 When the call is itself left unevaluated where two branches enter it, as a component of a pair, both would evaluate the value: a function that ran 'Control.Monad.Borrow.Pure.modifyBO_' over a vector and wrote an argument into it with @set@ ran an @Array.map@ passed to it twice, and summed heap pointers as 'Int's when the map changed the element type.
 So the primitives evaluate with 'GHC.seq#', which orders the evaluation after 'GHC.noDuplicate#' by the state token and hides the demand; they are applied through 'GHC.noinline', so that no caller sees their strictness either.
 The BO runner instead hides demand on its complete state continuation until after the guard, so writes may use ordinary strict evaluation without forcing an unboxed arithmetic loop to allocate a thunk per element.
-See Note [Demand stays inside a BO run] in Control.Monad.Borrow.Pure.BO.Internal.
+See Note [Demand stays inside a BO run] in Control.Monad.Borrow.Internal.
 This includes ordinary unboxed Int values computed by consuming a linear owner, not only boxed representations such as DoNotUnboxLazy.
-The fromLists evaluate construction inside GHC.seq#, with each element forced before the strict construction stream yields it (Control.Monad.Borrow.Pure.Utils.evaluatingBundle).
+The fromLists evaluate construction inside GHC.seq#, with each element forced before the strict construction stream yields it (Control.Monad.Borrow.Utils.evaluatingBundle).
 The stream fuses with the vector builder without an intermediate list.
 
 What it does not cover.
-The value is evaluated only to WHNF: a lazy field inside it, such as a component of a pair or the payload of a 'Just', is not, and remains the hazard that "Control.Monad.Borrow.Pure.Clone#lazy" describes.
+The value is evaluated only to WHNF: a lazy field inside it, such as a component of a pair or the payload of a 'Just', is not, and remains the hazard that "Control.Monad.Borrow.Clone#lazy" describes.
 Storing a value evaluates it, so storing a 'Control.Monad.Borrow.Pure.Share' evaluates the value that it points to: a branch that stores a 'Control.Monad.Borrow.Pure.Share' of such a lazy field, in a reference, a vector or through a write, can evaluate the field while its sibling does.
 An explicit force outside the BO action, such as a bang on an argument of a user's wrapper function, remains outside the run's guard.
 As with Note [Pure Ref primitives run their effects at most once], none of this helps a call left unevaluated in a module compiled with @-feager-blackholing@, where two threads were still observed to evaluate the value.

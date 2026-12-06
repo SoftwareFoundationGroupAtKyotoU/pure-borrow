@@ -6,8 +6,8 @@ module Control.Monad.Borrow.Pure.Experimental.Loop.TypingCases (
   module Control.Monad.Borrow.Pure.Experimental.Loop.TypingCases,
 ) where
 
+import Control.Monad.Borrow.Experimental.Loop (foldBorrow)
 import Control.Monad.Borrow.Pure
-import Control.Monad.Borrow.Pure.Experimental.Loop (foldBorrow)
 import Data.Monoid.Linear (Sum (..))
 import Data.Vector.Mutable.Linear qualified as LV
 import Prelude.Linear (Either, Int)

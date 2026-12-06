@@ -23,7 +23,7 @@
 {- |
 The module provides 'Aliases', which is a heterogeneous list of 'Alias'es in the same lifetime.
 -}
-module Control.Monad.Borrow.Pure.Experimental.Borrows (
+module Control.Monad.Borrow.Experimental.Borrows (
   Aliases (..),
   Muts,
   Shares,
@@ -38,11 +38,11 @@ module Control.Monad.Borrow.Pure.Experimental.Borrows (
 
 import Control.Functor.Linear qualified as Control
 import Control.Monad qualified as NonLinear
-import Control.Monad.Borrow.Pure.Affine
-import Control.Monad.Borrow.Pure.Affine.Unsafe (unsafeAff)
-import Control.Monad.Borrow.Pure.BO
-import Control.Monad.Borrow.Pure.BO.Internal
-import Control.Monad.Borrow.Pure.Experimental.Reborrowable
+import Control.Monad.Borrow.Affine
+import Control.Monad.Borrow.Affine.Unsafe (unsafeAff)
+import Control.Monad.Borrow.BO
+import Control.Monad.Borrow.Experimental.Reborrowable
+import Control.Monad.Borrow.Internal
 import Data.Coerce.Directed.Unsafe
 import Data.Kind
 import Prelude.Linear hiding (foldMap)
@@ -122,13 +122,13 @@ reborrows = Unsafe.toLinear \v -> (unsafeCoerce v, unsafeCoerce v)
 
 {- | Return a bundle of borrows to the caller of a delimiter, through a barrier the optimizer cannot see through.
 
-This is the plural counterpart of 'Control.Monad.Borrow.Pure.BO.Unsafe.reviveAlias', and it exists for the same reason.
+This is the plural counterpart of 'Control.Monad.Borrow.Unsafe.reviveAlias', and it exists for the same reason.
 
 This is exported so that the Core obligations in @pure-borrow-inspection@ can state what the erased plural delimiters must compile to, barrier included.
 Exporting it weakens nothing: it is 'Control.Functor.Linear.pure' behind an @OPAQUE@, so the worst a caller can do with it is add a barrier that was not needed.
 -}
-reviveAliases :: Aliases k xs %1 -> BO α (Aliases k xs)
--- See Note [Restoring a borrow must break its Core identity] in "Control.Monad.Borrow.Pure.BO.Internal".
+reviveAliases :: forall k xs α w. Aliases k xs %1 -> BO' w α (Aliases k xs)
+-- See Note [Restoring a borrow must break its Core identity] in "Control.Monad.Borrow.Internal".
 {-# OPAQUE reviveAliases #-}
 reviveAliases as = Control.pure as
 
@@ -136,7 +136,7 @@ reviveAliases as = Control.pure as
 Retag a bundle's lifetime, leaving its borrow kind, spine, order and payloads
 untouched.
 
-The plural counterpart of 'Control.Monad.Borrow.Pure.BO.Unsafe.unsafeCastAlias',
+The plural counterpart of 'Control.Monad.Borrow.Unsafe.unsafeCastAlias',
 and unlike it this cannot be a @coerceLin@: 'Aliases' is a GADT rather than a
 newtype over its payload, so no 'Data.Coerce.Coercible' relates two alias kinds
 and the coercion has to be a raw one.
@@ -184,13 +184,13 @@ obligations, and `Experimental.Borrows` is a documented module rather than an
 {- |
 The plural non-finalizing delimiter, restoring the bundle on normal return.
 
-See the obligations on 'Control.Monad.Borrow.Pure.BO.Unsafe.unsafeBorrowScope'.
+See the obligations on 'Control.Monad.Borrow.Unsafe.unsafeBorrowScope'.
 -}
 unsafeBorrowsScope ::
-  forall α α' xs r.
+  forall α α' xs r w.
   Muts α xs %1 ->
-  (forall β. Muts (β /\ α) xs %1 -> BO (β /\ α') r) %1 ->
-  BO α' (r, Muts α xs)
+  (forall β. Muts (β /\ α) xs %1 -> BO' w (β /\ α') r) %1 ->
+  BO' w α' (r, Muts α xs)
 {-# INLINE unsafeBorrowsScope #-}
 -- See Note [The plural delimiters are separate functions].
 unsafeBorrowsScope = Unsafe.toLinear2 \muts k ->
@@ -205,11 +205,11 @@ The result is consumed in the returned value rather than at scope exit, so this
 stays observationally equivalent to the implementation @+slow@ restores.
 -}
 unsafeBorrowsScope_ ::
-  forall α α' xs r.
+  forall α α' xs r w.
   (Consumable r) =>
   Muts α xs %1 ->
-  (forall β. Muts (β /\ α) xs %1 -> BO (β /\ α') r) %1 ->
-  BO α' (Muts α xs)
+  (forall β. Muts (β /\ α) xs %1 -> BO' w (β /\ α') r) %1 ->
+  BO' w α' (Muts α xs)
 {-# INLINE unsafeBorrowsScope_ #-}
 unsafeBorrowsScope_ = Unsafe.toLinear2 \muts k ->
   unsafeSrunBO_ Control.do
@@ -221,20 +221,20 @@ unsafeBorrowsScope_ = Unsafe.toLinear2 \muts k ->
 The plural finalizing delimiter, whose continuation returns its result 'After'
 the sublifetime.
 
-The 'EndToken' comes from 'Control.Monad.Borrow.Pure.BO.Unsafe.reviveAliasWithEnd#', which restores the bundle in the same call.
+The 'EndToken' comes from 'Control.Monad.Borrow.Unsafe.reviveAliasWithEnd#', which restores the bundle in the same call.
 Asserting that the sublifetime has ended is sound for the reason given on
-'Control.Monad.Borrow.Pure.BO.Unsafe.unsafeBorrowScope'': the continuation has
+'Control.Monad.Borrow.Unsafe.unsafeBorrowScope'': the continuation has
 returned by the time it is applied, so the sublifetime it was typechecked in is
 over, and the caller-fixed result type cannot mention it.
 Taking the token from the state thread makes whatever the 'After' reclaims depend on the scope's effects.
 -}
 unsafeBorrowsScope' ::
-  forall α α' xs r.
+  forall α α' xs r w.
   Muts α xs %1 ->
-  (forall β. Muts (β /\ α) xs %1 -> BO (β /\ α') (After β r)) %1 ->
-  BO α' (r, Muts α xs)
+  (forall β. Muts (β /\ α) xs %1 -> BO' w (β /\ α') (After β r)) %1 ->
+  BO' w α' (r, Muts α xs)
 {-# INLINE unsafeBorrowsScope' #-}
--- See Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Pure.BO.Internal".
+-- See Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Internal".
 unsafeBorrowsScope' = Unsafe.toLinear2 \muts k ->
   unsafeSrunBO_ Control.do
     after <- k (unsafeCastAliases muts)
@@ -242,9 +242,10 @@ unsafeBorrowsScope' = Unsafe.toLinear2 \muts k ->
 
 -- | A plural form of 'reborrowing''.
 reborrowings' ::
+  forall α a α' r w.
   Muts α a %1 ->
-  (forall β. Muts (β /\ α) a %1 -> BO (β /\ α') (After β r)) %1 ->
-  BO α' (r, Muts α a)
+  (forall β. Muts (β /\ α) a %1 -> BO' w (β /\ α') (After β r)) %1 ->
+  BO' w α' (r, Muts α a)
 {-# INLINE reborrowings' #-}
 #ifdef PURE_BORROW_SLOW_SCOPES
 reborrowings' v k = Control.do
@@ -260,9 +261,10 @@ reborrowings' = unsafeBorrowsScope'
 
 -- | A plural form of 'reborrowing'.
 reborrowings ::
+  forall α a α' r w.
   Muts α a %1 ->
-  (forall β. Muts (β /\ α) a %1 -> BO (β /\ α') r) %1 ->
-  BO α' (r, Muts α a)
+  (forall β. Muts (β /\ α) a %1 -> BO' w (β /\ α') r) %1 ->
+  BO' w α' (r, Muts α a)
 {-# INLINE reborrowings #-}
 #ifdef PURE_BORROW_SLOW_SCOPES
 reborrowings mutα k = reborrowings' mutα (\mut -> Control.pure Control.<$> k mut)
@@ -272,10 +274,11 @@ reborrowings = unsafeBorrowsScope
 
 -- | A plural form of 'reborrowing_'.
 reborrowings_ ::
+  forall r α a α' w.
   (Consumable r) =>
   Muts α a %1 ->
-  (forall β. Muts (β /\ α) a %1 -> BO (β /\ α') r) %1 ->
-  BO α' (Muts α a)
+  (forall β. Muts (β /\ α) a %1 -> BO' w (β /\ α') r) %1 ->
+  BO' w α' (Muts α a)
 {-# INLINE reborrowings_ #-}
 #ifdef PURE_BORROW_SLOW_SCOPES
 reborrowings_ mutα k = reborrowings mutα (Control.fmap consume . k) Control.<&> \((), a) -> a

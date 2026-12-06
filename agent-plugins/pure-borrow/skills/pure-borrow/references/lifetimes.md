@@ -28,15 +28,15 @@ Quantifying over all `β` and taking the meet expresses `forall β <= α` withou
 Container operations are usually polymorphic in the computation's lifetime:
 
 ```haskell
-VL.modify :: (α >= β) => Int -> (a %1 -> a) %1 -> Mut α (VL.Vector a) %1 -> BO β (Mut α (VL.Vector a))
-VL.copyAt :: (Copyable a, α >= β) => Int -> Share α (VL.Vector a) -> BO β (Ur a)
+VL.modify :: (α >= β) => Int -> (a %1 -> a) %1 -> Mut α (VL.Vector a) %1 -> BO' w β (Mut α (VL.Vector a))
+VL.copyAt :: (Copyable a, α >= β) => Int -> Share α (VL.Vector a) -> BO' w β (Ur a)
 ```
 
 A borrow valid for `α` may be used by any computation running during a sublifetime `β` of `α`.
 Write your own helpers the same way, so they work both in the ambient lifetime and inside scopes:
 
 ```haskell
-bumpHead :: (α >= β) => Mut α (VL.Vector Int) %1 -> BO β (Mut α (VL.Vector Int))
+bumpHead :: (α >= β) => Mut α (VL.Vector Int) %1 -> BO' w β (Mut α (VL.Vector Int))
 bumpHead = VL.modify 0 (+ 1)
 ```
 
@@ -51,7 +51,7 @@ Some modules (for example the hash map) use one lifetime for both; call them in 
 | --- | --- |
 | `Mut α a <: Mut β a` | `α >= β` (a longer-lived exclusive borrow can be used as a shorter one) |
 | `Share α a <: Share β b` | `α >= β`, `a <: b` |
-| `BO α a <: BO β b` | `α >= β`, `a <: b` |
+| `BO' w α a <: BO' w β b` | `α >= β`, `a <: b` (same world `w`; world is nominal, never upcast across worlds) |
 | `Lend α a <: Lend β b` | `α <= β`, `a <: b` (reclaiming later is always fine) |
 | `After α a <: After β b` | `α <= β`, `a <: b` |
 | `(a %p -> b) <: (a' %q -> b')` | `a' <: a`, `b <: b'`, `p <= q` (`One <= Many`: a linear function can stand in for an unrestricted one, never the other way round) |
@@ -71,8 +71,8 @@ deriving via Generically (Two b) instance (a <: b) => Two a <: Two b
 Both types must apply the same type constructor and differ only in the last argument, with one parametric `Generic` instance that only takes a value apart and puts it back, as `deriveGeneric` generates; a type whose last two arguments differ derives via `Generically1`, below.
 Distinct type constructors and separate `Generic` instances on one type constructor are rejected.
 
-`Data.Coerce.Directed` (re-exported by `Control.Monad.Borrow.Pure.BO`) also provides `Subtype1` — the lifting of `(<:)` to unary type constructors, analogous to `Eq1` — and `upcast1 :: (Subtype1 f g, a <: b) => f a %1 -> g b`.
-The library supplies `Subtype1` for `BO α`, `Share α`, `Lend α`, `After α`, `FUN p c`, `[]`, `Maybe`, `NonEmpty`, `Identity`, `(,) c`, and `Either c`.
+`Data.Coerce.Directed` (re-exported by `Control.Monad.Borrow.BO`) also provides `Subtype1` — the lifting of `(<:)` to unary type constructors, analogous to `Eq1` — and `upcast1 :: (Subtype1 f g, a <: b) => f a %1 -> g b`.
+The library supplies `Subtype1` for `BO' w α`, `Share α`, `Lend α`, `After α`, `FUN p c`, `[]`, `Maybe`, `NonEmpty`, `Identity`, `(,) c`, and `Either c`.
 `Mut` is invariant in the borrowed type, so `Subtype1 (Mut α) (Mut β)` is rejected; for a type whose parameter is under a `Mut`, derive `(<:)` via `Generically` instead, which needs the lifetime to be its last argument.
 A functor gets both `Subtype1` and `(<:)` via `Generically1` once it has one parametric `Generic1` instance (from `deriveGenericAnd1`), for one functor, or for two applications of one type constructor that differ in the argument before the last, such as `View α` and `View β`:
 
@@ -111,15 +111,15 @@ A type that no route covers, such as one whose last argument sits under a `Mut` 
 ## Running a phase in a sublifetime
 
 ```haskell
-srunBO  :: (forall α. BO (α /\ β) (After α a)) %1 -> BO β a
-srunBO_ :: (forall α. BO (α /\ β) a) %1 -> BO β a
+srunBO  :: (forall α. BO' w (α /\ β) (After α a)) %1 -> BO' w β a
+srunBO_ :: (forall α. BO' w (α /\ β) a) %1 -> BO' w β a
 ```
 
 Use `srunBO` to borrow something only for part of a longer computation and get the owned value back in the outer lifetime.
 A `borrowM` inside the scope yields a `Lend (α /\ β) a`, while `srunBO` expects an `After α a`, so return `upcast (reclaim' lend)` rather than `pureAfter (reclaim lend)` (which fails with `Couldn't match type 'α' with 'α /\ β'`):
 
 ```haskell
-phase :: VL.Vector Int %1 -> BO β (VL.Vector Int)
+phase :: VL.Vector Int %1 -> BO' w β (VL.Vector Int)
 phase vec = srunBO Control.do
   (mvec, lend) <- borrowM vec
   mvec <- VL.modify 0 (+ 1) mvec
@@ -128,8 +128,8 @@ phase vec = srunBO Control.do
 ```
 
 The same `upcast (reclaim' lend)` works for resources borrowed inside `reborrowing'` and `sharing'`.
-The lower-level token API (`Now`, `newLifetime`, `endLifetime`, `scope_`, `sexecBO`) and the manual reassociation helpers (`assocLBO`, `assocRBO`, `assocBorrowL`, …) in `Control.Monad.Borrow.Pure.BO` are rarely needed in application code.
-`nowStatic :: BO α (Now Static)` is an action in `Control.Monad.Borrow.Pure.BO`, not an unrestricted token constant; bind it inside `BO` when an explicit `Now Static` is needed.
+The lower-level token API (`Now`, `newLifetime`, `endLifetime`, `scope_`, `sexecBO`) and the manual reassociation helpers (`assocLBO`, `assocRBO`, `assocBorrowL`, …) in `Control.Monad.Borrow.BO` are rarely needed in application code.
+`nowStatic :: BO' w α (Now Static)` is an action in `Control.Monad.Borrow.BO`, not an unrestricted token constant; bind it inside `BO'` when an explicit `Now Static` is needed.
 
 ## Reading lifetime errors
 

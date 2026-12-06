@@ -60,7 +60,7 @@ The primitives and constructors that open their own 'GHC.runRW#' or 'System.IO.U
 Two threads that enter one unevaluated call of such a constructor then evaluate the value once: the one that reaches the guard second finds the call claimed, and waits.
 The writes through a 'Control.Monad.Borrow.Pure.Mut' ('set', 'update', 'push' and 'write' of the vectors, and the updates of "Data.Ref.Linear.Borrow") evaluate the value where they run, in a 'Control.Monad.Borrow.Pure.BO' action, which runs after the guard of its run.
 'atomicModify#' and 'atomicModify_#' store @f x@ unevaluated and evaluate it right after, under their own guard.
-A constructor that takes its contents unrestricted, such as @fromVector@ or @fromMutable@, stores them as they are: such a value cannot hold a linear call that writes in place without an unsafe coercion.
+A constructor that takes its contents unrestricted, such as @fromVector@ or @constant@, stores them as they are: such a value cannot hold a linear call that writes in place without an unsafe coercion.
 
 Why the demand must stay hidden.
 A bang, or a strict field, on the stored value would let GHC make every function that stores it strict in the value, and through worker/wrapper a caller would then evaluate the value before the call, outside any guard the call runs under.

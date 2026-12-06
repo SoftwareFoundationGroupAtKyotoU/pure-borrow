@@ -612,7 +612,7 @@ test_nowStatic =
     expectDeferred :: NonLinear.String -> NonLinear.String -> a -> TestTree
     expectDeferred description fragment value =
       testCase description do
-        result <- Exception.try @Exception.SomeException (Exception.evaluate value)
+        result <- Exception.try @Exception.TypeError (Exception.evaluate value)
         case result of
           NonLinear.Left exception ->
             assertBool

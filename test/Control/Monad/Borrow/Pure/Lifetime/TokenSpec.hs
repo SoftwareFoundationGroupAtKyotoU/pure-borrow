@@ -11,7 +11,7 @@ module Control.Monad.Borrow.Pure.Lifetime.TokenSpec (
   module Control.Monad.Borrow.Pure.Lifetime.TokenSpec,
 ) where
 
-import Control.Exception (ErrorCall (..), SomeException, displayException, evaluate, try)
+import Control.Exception (ErrorCall (..), SomeException, TypeError, displayException, evaluate, try)
 import Control.Monad.Borrow.Pure.Lifetime.Token (withLinearly)
 import Control.Monad.Borrow.Pure.Lifetime.Token.TypingCases qualified as TypingCases
 import Control.Monad.Borrow.Pure.Lifetime.Token.Unsafe (LinearOnly (..))
@@ -107,7 +107,7 @@ test_tokenConversions =
     expectDeferredTypeError :: String -> [String] -> a -> TestTree
     expectDeferredTypeError description expectedFragments value =
       testCase description do
-        result <- try @SomeException (evaluate value)
+        result <- try @TypeError (evaluate value)
         case result of
           Left exception ->
             let rendered = displayException exception

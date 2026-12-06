@@ -296,7 +296,7 @@ test_owning =
 
 assertDeferredTypeError :: NonLinear.String -> a -> Assertion
 assertDeferredTypeError expectedFragment value = do
-  result <- Exception.try @Exception.SomeException (Exception.evaluate value)
+  result <- Exception.try @Exception.TypeError (Exception.evaluate value)
   case result of
     Left exception ->
       assertBool

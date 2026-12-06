@@ -52,7 +52,7 @@ test_foldBorrow =
         sumBorrowedNonEmpty @?= 6
     , testCase "a sum type is split, not folded" do
         result <-
-          Exception.try @Exception.SomeException
+          Exception.try @Exception.TypeError
             (Exception.evaluate (badFoldEither (NonLinear.error "never forced")))
         case result of
           NonLinear.Left exception ->
@@ -63,7 +63,7 @@ test_foldBorrow =
             assertFailure "expected a deferred type error"
     , testCase "foldBorrow needs a DistributesAlias instance" do
         result <-
-          Exception.try @Exception.SomeException
+          Exception.try @Exception.TypeError
             (Exception.evaluate (badFoldMutableVector (NonLinear.error "never forced")))
         case result of
           NonLinear.Left exception ->

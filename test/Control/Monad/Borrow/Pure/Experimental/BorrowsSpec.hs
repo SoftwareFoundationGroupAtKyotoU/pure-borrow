@@ -81,7 +81,7 @@ test_lenderDiscardingIsRejected =
     describeFragments = List.intercalate ", " expectedFragments
     expectDeferredTypeError description value =
       testCase description do
-        result <- Exception.try @Exception.SomeException (Exception.evaluate value)
+        result <- Exception.try @Exception.TypeError (Exception.evaluate value)
         case result of
           Left exception ->
             let rendered = Exception.displayException exception

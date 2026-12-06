@@ -216,7 +216,7 @@ deriving via Generically1 (RList β) instance (α >= β) => Subtype1 (RList α) 
 expectDeferredTypeError :: String -> [String] -> a -> TestTree
 expectDeferredTypeError description expectedFragments value =
   testCase description do
-    result <- Exception.try @Exception.SomeException (Exception.evaluate value)
+    result <- Exception.try @Exception.TypeError (Exception.evaluate value)
     case result of
       Left exception ->
         let rendered = Exception.displayException exception

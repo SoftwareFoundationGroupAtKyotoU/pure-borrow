@@ -41,7 +41,7 @@ import Prelude qualified as NL
 
 {- | A linearly owned source of non-overlapping 'Int' values.
 
-Uniqueness is scoped to a single 'new' call and the sources split from it; two separate 'new' calls emit the same sequence @0, 1, 2, …@.
+Uniqueness is scoped to a single 'new' call and the sources split from it; two separate 'new' calls may emit overlapping values.
 Arithmetic is performed in 'Int', so ranges remain disjoint while the accumulated step fits within 'Int'.
 -}
 data UniqueSource where
@@ -70,7 +70,7 @@ instance Consumable UniqueSource where
         consume constant
   {-# INLINE consume #-}
 
--- | Create a fresh 'UniqueSource' starting at @0@.
+-- | Create a fresh 'UniqueSource'.
 new :: Linearly %1 -> UniqueSource
 new lin = lin `lseq` UniqueSource 0 1 0
 

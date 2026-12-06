@@ -43,21 +43,23 @@ drawAll k (s : ss) =
         case drawAll k ss of
           Ur uss -> Ur (us : uss)
 
-advance :: Int -> Unique.UniqueSource %1 -> Unique.UniqueSource
-advance n src
-  | n <= 0 = src
-  | otherwise = case Unique.sample src of
-      (u, src') -> u `lseq` advance (n - 1) src'
+splitEach :: [Unique.UniqueSource] %1 -> [Unique.UniqueSource]
+splitEach [] = []
+splitEach (s : ss) =
+  case Unique.split s of
+    (l, r) -> l : r : splitEach ss
 
 test_uniqueSource :: TestTree
 test_uniqueSource =
   testGroup
     "Data.Unique.Linear"
-    [ testCase "sample produces consecutive non-negative integers from 0" do
+    [ testProperty "sample draws pairwise distinct values" do
+        n <- F.gen (G.int (R.between (0, 50)))
         let xs = unur $ linearly \lin ->
-              case drawN 5 (Unique.new lin) of
+              case drawN n (Unique.new lin) of
                 (us, src) -> consume src `lseq` us
-        xs @?= [0, 1, 2, 3, 4]
+        F.assert $ P.expect n .$ ("drawn count", NonLinear.length xs)
+        F.assert $ P.expect n .$ ("unique count", Set.size (Set.fromList xs))
     , testCase "splitN returns [] for n <= 0 without throwing" do
         let neg = unur $ linearly \lin -> drawAll 3 (Unique.splitN (-2) (Unique.new lin))
             emptySplit = unur $ linearly \lin -> drawAll 3 (Unique.splitN 0 (Unique.new lin))
@@ -80,41 +82,72 @@ test_uniqueSource =
               ("unexpected error: " <> displayException e)
               ("exceeds maxBound" `isInfixOf` displayException e)
           Right _ -> assertFailure "expected splitV @(2^64) to fail"
-    , testCase "split3, split4, and split5 accept linearly bound UniqueSource" do
-        let xs3 = unur $ linearly \lin ->
-              case Unique.split3 (advance 2 (Unique.new lin)) of
-                (a, b, c) -> drawAll 4 [a, b, c]
-            xs4 = unur $ linearly \lin ->
-              case Unique.split4 (Unique.new lin) of
-                (a, b, c, d) -> drawAll 3 [a, b, c, d]
-            xs5 = unur $ linearly \lin ->
-              case Unique.split5 (Unique.new lin) of
-                (a, b, c, d, e) -> drawAll 3 [a, b, c, d, e]
-        sort (NonLinear.concat xs3) @?= [2 .. 13]
-        sort (NonLinear.concat xs4) @?= [0 .. 11]
-        sort (NonLinear.concat xs5) @?= [0 .. 14]
-    , testProperty "split partitions the remaining stream into two disjoint streams" do
+    , testCase "split3, split4, and split5 produce disjoint streams from a linear source" do
+        let (pre3, branches3) = unur $ linearly \lin ->
+              case drawN 2 (Unique.new lin) of
+                (Ur pre, src) ->
+                  case Unique.split3 src of
+                    (a, b, c) ->
+                      case drawAll 4 [a, b, c] of
+                        Ur bs -> Ur (pre, bs)
+            (pre4, branches4) = unur $ linearly \lin ->
+              case drawN 1 (Unique.new lin) of
+                (Ur pre, src) ->
+                  case Unique.split4 src of
+                    (a, b, c, d) ->
+                      case drawAll 3 [a, b, c, d] of
+                        Ur bs -> Ur (pre, bs)
+            (pre5, branches5) = unur $ linearly \lin ->
+              case drawN 3 (Unique.new lin) of
+                (Ur pre, src) ->
+                  case Unique.split5 src of
+                    (a, b, c, d, e) ->
+                      case drawAll 3 [a, b, c, d, e] of
+                        Ur bs -> Ur (pre, bs)
+        NonLinear.map NonLinear.length branches3 @?= [4, 4, 4]
+        Set.size (Set.fromList (pre3 <> NonLinear.concat branches3)) @?= 14
+        NonLinear.map NonLinear.length branches4 @?= [3, 3, 3, 3]
+        Set.size (Set.fromList (pre4 <> NonLinear.concat branches4)) @?= 13
+        NonLinear.map NonLinear.length branches5 @?= [3, 3, 3, 3, 3]
+        Set.size (Set.fromList (pre5 <> NonLinear.concat branches5)) @?= 18
+    , testProperty "split produces two streams disjoint from each other and prior draws" do
         skip <- F.gen (G.int (R.between (0, 20)))
         perBranch <- F.gen (G.int (R.between (1, 15)))
-        let allDrawn = unur $ linearly \lin ->
-              case Unique.split (advance skip (Unique.new lin)) of
-                (l, r) -> drawAll perBranch [l, r]
-            flat = NonLinear.concat allDrawn
-        F.assert $
-          P.expect [skip .. skip + 2 * perBranch - 1]
-            .$ ("sorted union", sort flat)
-    , testProperty "splitN partitions the remaining stream into n disjoint streams" do
+        let (pre, branches) = unur $ linearly \lin ->
+              case drawN skip (Unique.new lin) of
+                (Ur ps, src) ->
+                  case Unique.split src of
+                    (l, r) ->
+                      case drawAll perBranch [l, r] of
+                        Ur bs -> Ur (ps, bs)
+            allDrawn = pre <> NonLinear.concat branches
+        F.assert $ P.expect [perBranch, perBranch] .$ ("branch lengths", NonLinear.map NonLinear.length branches)
+        F.assert $ P.expect (skip + 2 * perBranch) .$ ("unique count", Set.size (Set.fromList allDrawn))
+    , testProperty "splitN produces n streams disjoint from each other and prior draws" do
         skip <- F.gen (G.int (R.between (0, 25)))
         n <- F.gen (G.int (R.between (1, 12)))
         perBranch <- F.gen (G.int (R.between (1, 10)))
-        let drawn = unur $ linearly \lin ->
-              drawAll perBranch (Unique.splitN n (advance skip (Unique.new lin)))
-            flat = NonLinear.concat drawn
+        let (pre, drawn) = unur $ linearly \lin ->
+              case drawN skip (Unique.new lin) of
+                (Ur ps, src) ->
+                  case drawAll perBranch (Unique.splitN n src) of
+                    Ur bs -> Ur (ps, bs)
+            allDrawn = pre <> NonLinear.concat drawn
         F.assert $ P.expect n .$ ("branch count", NonLinear.length drawn)
-        F.assert $ P.expect (n * perBranch) .$ ("unique count", Set.size (Set.fromList flat))
-        F.assert $
-          P.expect [skip .. skip + n * perBranch - 1]
-            .$ ("sorted union", sort flat)
+        F.assert $ P.expect (NonLinear.replicate n perBranch) .$ ("branch lengths", NonLinear.map NonLinear.length drawn)
+        F.assert $ P.expect (skip + n * perBranch) .$ ("unique count", Set.size (Set.fromList allDrawn))
+    , testProperty "nested splitN and split preserve pairwise uniqueness" do
+        skip <- F.gen (G.int (R.between (0, 15)))
+        n <- F.gen (G.int (R.between (1, 8)))
+        perBranch <- F.gen (G.int (R.between (1, 8)))
+        let (pre, drawn) = unur $ linearly \lin ->
+              case drawN skip (Unique.new lin) of
+                (Ur ps, src) ->
+                  case drawAll perBranch (splitEach (Unique.splitN n src)) of
+                    Ur bs -> Ur (ps, bs)
+            allDrawn = pre <> NonLinear.concat drawn
+        F.assert $ P.expect (2 * n) .$ ("sub-branch count", NonLinear.length drawn)
+        F.assert $ P.expect (skip + 2 * n * perBranch) .$ ("unique count", Set.size (Set.fromList allDrawn))
     , testGroup
         "typing boundaries"
         [ expectDeferredTypeError "Generic UniqueSource is refused" ["has no Generic instance"] TypingCases.badGeneric

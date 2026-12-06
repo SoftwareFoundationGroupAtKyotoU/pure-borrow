@@ -33,6 +33,10 @@ module PureBorrow.Inspection.SubtypeRoutes (
   refSharePoly,
   boPoly,
   refBoPoly,
+  boPolyWorld,
+  refBoPolyWorld,
+  boPolyWorld1,
+  refBoPolyWorld1,
   svParam,
   refSvParam,
   svParamPoly,
@@ -53,8 +57,8 @@ module PureBorrow.Inspection.SubtypeRoutes (
   refNtPoly,
 ) where
 
-import Control.Monad.Borrow.Pure (BO, Mut, Share, Static, upcast, type (<:), type (>=))
-import Control.Monad.Borrow.Pure.Lifetime.Internal (Lifetime (Al))
+import Control.Monad.Borrow.Lifetime.Internal (Lifetime (Al))
+import Control.Monad.Borrow.Pure (BO, BO', Mut, Share, Static, upcast, type (<:), type (>=))
 import Data.Coerce.Directed (Subtype1, upcast1)
 import Data.Coerce.Directed.Unsafe (SubtypeWitness (..), subtype, subtype1)
 import Data.List.NonEmpty (NonEmpty)
@@ -98,6 +102,22 @@ boPoly = upcast
 refBoPoly :: (α >= β) => BO α (Share α a) %1 -> BO β (Share β a)
 {-# NOINLINE refBoPoly #-}
 refBoPoly = Unsafe.toLinear unsafeCoerce
+
+boPolyWorld :: (α >= β) => BO' w α (Share α a) %1 -> BO' w β (Share β a)
+{-# NOINLINE boPolyWorld #-}
+boPolyWorld = upcast
+
+refBoPolyWorld :: (α >= β) => BO' w α (Share α a) %1 -> BO' w β (Share β a)
+{-# NOINLINE refBoPolyWorld #-}
+refBoPolyWorld = Unsafe.toLinear unsafeCoerce
+
+boPolyWorld1 :: (α >= β) => BO' w α (Share α a) %1 -> BO' w β (Share β a)
+{-# NOINLINE boPolyWorld1 #-}
+boPolyWorld1 = upcast1
+
+refBoPolyWorld1 :: (α >= β) => BO' w α (Share α a) %1 -> BO' w β (Share β a)
+{-# NOINLINE refBoPolyWorld1 #-}
+refBoPolyWorld1 = Unsafe.toLinear unsafeCoerce
 
 svParam :: SV Static (Share Static Int) %1 -> SV Static (Share (Al 0) Int)
 {-# NOINLINE svParam #-}
@@ -228,6 +248,8 @@ test_subtypeRoutes =
     [ $(inspectTest (('shareConc ==- 'refShareConc) {testName = Just "upcast Share Static to Share (Al 0) is a pure cast"}))
     , $(inspectTest (('sharePoly ==- 'refSharePoly) {testName = Just "polymorphic upcast Share is a pure cast"}))
     , $(inspectTest (('boPoly ==- 'refBoPoly) {testName = Just "polymorphic upcast BO of Share is a pure cast"}))
+    , $(inspectTest (('boPolyWorld ==- 'refBoPolyWorld) {testName = Just "world-polymorphic upcast BO' of Share is a pure cast"}))
+    , $(inspectTest (('boPolyWorld1 ==- 'refBoPolyWorld1) {testName = Just "world-polymorphic upcast1 BO' of Share is a pure cast"}))
     , $(inspectTest (('svParam ==- 'refSvParam) {testName = Just "upcast SV over a Share parameter is a pure cast"}))
     , $(inspectTest (('svParamPoly ==- 'refSvParamPoly) {testName = Just "polymorphic upcast SV over a Share parameter is a pure cast"}))
     , $(inspectTest (('neShares1 ==- 'refNeShares1) {testName = Just "polymorphic upcast1 NonEmpty [Share] is a pure cast"}))

@@ -30,11 +30,11 @@ import Prelude qualified as NonLinear
 The plan is good for one insertion into this table, before anything else changes the table.
 -}
 lookupForInsert ::
-  forall k v bk α.
+  forall k v bk α w.
   (Hashable k) =>
   k ->
   Borrow bk α (HashMap k v) %1 ->
-  BO α (Ur (Either v (InsertPlan k)), Borrow bk α (HashMap k v))
+  BO' w α (Ur (Either v (InsertPlan k)), Borrow bk α (HashMap k v))
 {-# INLINE lookupForInsert #-}
 lookupForInsert key = askRaw go
   where
@@ -50,10 +50,11 @@ Otherwise the insertion corrupts the table and can read and write memory outside
 Like the @insert@ of "Data.HashMap.RobinHood.Mutable.Linear.Borrow", it raises an error on [too many colliding keys]("Data.HashMap.RobinHood.Mutable.Linear.Borrow#collisions").
 -}
 unsafeInsertPrepared ::
+  forall k v α w.
   InsertPlan k ->
   v ->
   Mut α (HashMap k v) %1 ->
-  BO α (Mut α (HashMap k v))
+  BO' w α (Mut α (HashMap k v))
 {-# INLINE unsafeInsertPrepared #-}
 unsafeInsertPrepared (InsertPlan plan) !v =
   Control.fmap recoerceBor

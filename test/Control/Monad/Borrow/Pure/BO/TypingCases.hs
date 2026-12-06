@@ -10,10 +10,10 @@ module Control.Monad.Borrow.Pure.BO.TypingCases (
 ) where
 
 import Control.Functor.Linear qualified as Control
-import Control.Monad.Borrow.Pure.Affine (aff)
-import Control.Monad.Borrow.Pure.BO (Mut, nowStatic, runBO_, split)
-import Control.Monad.Borrow.Pure.Lifetime (Static)
-import Control.Monad.Borrow.Pure.Lifetime.Token (Linearly, Now, linearly, withLinearly)
+import Control.Monad.Borrow.Affine (aff)
+import Control.Monad.Borrow.BO (Mut, nowStatic, runBO_, split)
+import Control.Monad.Borrow.Lifetime (Static)
+import Control.Monad.Borrow.Lifetime.Token (Linearly, Now, linearly, withLinearly)
 import Prelude.Linear (Ur, consume, lseq)
 
 -- This must not typecheck: a 'Now' token for 'Static' exists only inside

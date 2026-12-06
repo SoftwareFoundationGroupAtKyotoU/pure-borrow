@@ -13,9 +13,9 @@ module Control.Monad.Borrow.Pure.Experimental.LoopSpec (
 
 import Control.Exception qualified as Exception
 import Control.Functor.Linear qualified as Control
+import Control.Monad.Borrow.Experimental.Loop (foldBorrow, foldBorrowVia, traverseBorrowOf_)
+import Control.Monad.Borrow.Experimental.Loop qualified as Loop
 import Control.Monad.Borrow.Pure
-import Control.Monad.Borrow.Pure.Experimental.Loop (foldBorrow, foldBorrowVia, traverseBorrowOf_)
-import Control.Monad.Borrow.Pure.Experimental.Loop qualified as Loop
 import Control.Monad.Borrow.Pure.Experimental.Loop.TypingCases
 import Data.List qualified as List
 import Data.List.NonEmpty (NonEmpty (..))

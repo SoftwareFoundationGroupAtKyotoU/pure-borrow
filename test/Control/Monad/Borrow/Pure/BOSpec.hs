@@ -15,12 +15,12 @@ module Control.Monad.Borrow.Pure.BOSpec (
 
 import Control.Exception qualified as Exception
 import Control.Functor.Linear qualified as Control
+import Control.Monad.Borrow.Affine qualified as Affine
+import Control.Monad.Borrow.BO qualified as BO
+import Control.Monad.Borrow.Experimental.Borrows qualified as Borrows
+import Control.Monad.Borrow.Experimental.Reborrowable qualified as Reborrowable
 import Control.Monad.Borrow.Pure
-import Control.Monad.Borrow.Pure.Affine qualified as Affine
-import Control.Monad.Borrow.Pure.BO qualified as BO
 import Control.Monad.Borrow.Pure.BO.TypingCases (badEscapeStaticLinearly, badSplitUr, badTopLevelStaticNow)
-import Control.Monad.Borrow.Pure.Experimental.Borrows qualified as Borrows
-import Control.Monad.Borrow.Pure.Experimental.Reborrowable qualified as Reborrowable
 import Control.Syntax.DataFlow qualified as DataFlow
 import Data.Functor.Linear qualified as Data
 import Data.HashMap.RobinHood.Mutable.Linear.Borrow qualified as HashMap
@@ -74,7 +74,7 @@ They stay as functional tests of the scopes; the delimiter's obligation itself i
 What follows describes how they discriminated while the reads were pure.
 
 They live here rather than with the growable vector's own tests because the growable vector is the instrument, not the subject.
-What is under test is the delimiter -- see Note [Restoring a borrow must break its Core identity] in "Control.Monad.Borrow.Pure.BO.Internal" -- and a growable vector is simply the resource this package ships whose length and buffer are read outside the state token, so a delimiter that hands back the caller's own binder lets common-subexpression elimination serve the second read from the first.
+What is under test is the delimiter -- see Note [Restoring a borrow must break its Core identity] in "Control.Monad.Borrow.Internal" -- and a growable vector is simply the resource this package ships whose length and buffer are read outside the state token, so a delimiter that hands back the caller's own binder lets common-subexpression elimination serve the second read from the first.
 
 Two details are load-bearing, and both were established by measuring variants against the pre-fix delimiter rather than by reasoning.
 

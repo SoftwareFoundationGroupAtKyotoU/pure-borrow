@@ -12,10 +12,10 @@ module Data.Coerce.Directed.TypingCases (
   module Data.Coerce.Directed.TypingCases,
 ) where
 
-import Control.Monad.Borrow.Pure.BO (Mut)
-import Control.Monad.Borrow.Pure.Lifetime (Static)
-import Control.Monad.Borrow.Pure.Lifetime.Internal (Lifetime (Al))
-import Control.Monad.Borrow.Pure.Lifetime.Token (EndToken)
+import Control.Monad.Borrow.BO (Mut)
+import Control.Monad.Borrow.Lifetime (Static)
+import Control.Monad.Borrow.Lifetime.Internal (Lifetime (Al))
+import Control.Monad.Borrow.Lifetime.Token (EndToken)
 import Data.Coerce.Directed.Internal (MultLe)
 import Data.Coerce.Directed.Unsafe (Subtype1 (..), SubtypeWitness, type (<:) (..))
 import Data.Ref.Linear (Ref)

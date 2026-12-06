@@ -7,9 +7,9 @@
 
 None of these kernels forces a token.
 While 'newLifetime' built its 'Now' from constants, such a run depended on nothing but constants once inlined, and GHC made it one top-level value: every kernel here but 'twoMkRefInline' handed out one resource twice, or the same resource on every call.
-See Note [Tokens are opaque values] in "Control.Monad.Borrow.Pure.Lifetime.Token.Internal".
+See Note [Tokens are opaque values] in "Control.Monad.Borrow.Lifetime.Token.Internal".
 
-This module is a copy of @Control.Monad.Borrow.Pure.Lifetime.TokenSpec.ClosedRun@ in the main test suite, built here with @-fno-state-hack@.
+This module is a copy of @Control.Monad.Borrow.Lifetime.TokenSpec.ClosedRun@ in the main test suite, built here with @-fno-state-hack@.
 -}
 module PureBorrow.NoStateHack.ClosedRun (
   twoMkRef,
@@ -21,9 +21,9 @@ module PureBorrow.NoStateHack.ClosedRun (
 ) where
 
 import Control.Functor.Linear qualified as Control
+import Control.Monad.Borrow.BO (execBO)
+import Control.Monad.Borrow.Lifetime.Token (SomeNow (..), endLifetime, newLifetime)
 import Control.Monad.Borrow.Pure
-import Control.Monad.Borrow.Pure.BO (execBO)
-import Control.Monad.Borrow.Pure.Lifetime.Token (SomeNow (..), endLifetime, newLifetime)
 import Data.Ref.Linear qualified as Ref
 import Data.Vector.Mutable.Linear.Borrow qualified as V
 import Prelude.Linear

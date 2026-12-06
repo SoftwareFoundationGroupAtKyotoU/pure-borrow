@@ -24,12 +24,12 @@ It must neither consume the original nor write to it, and must not hand the clon
 GC-owned parts may be shared, as the payload of an t'Ur' and the elements of an t'Data.Array.Mutable.Linear.Array' are.
 
 The copy must be new storage, complete inside the 'BO' action that the instance returns, before the lifetime of the borrow ends.
-'Control.Monad.Borrow.Pure.BO.evaluateBO' evaluates only to the outermost constructor, so a function that makes the copy must return it complete at that point, with strict fields or @$!@ for each part it copies.
+'Control.Monad.Borrow.BO.evaluateBO' evaluates only to the outermost constructor, so a function that makes the copy must return it complete at that point, with strict fields or @$!@ for each part it copies.
 An operation that looks like a copy may not make one: linear-base's @Data.Vector.Mutable.Linear.slice 0@, for one, hands back a view of the same buffer.
 
 Each copy must also depend on something of its own, or GHC merges the copies of two clones of one borrow into one, as it does in a loop that clones the same borrow.
-Either allocate and fill the copy with IO actions in the state thread, as the vector instances do under 'Control.Monad.Borrow.Pure.BO.Unsafe.unsafeSystemIOToBO', or pass a t'Control.Monad.Borrow.Pure.Linearly' taken with 'Control.Monad.Borrow.Pure.BO.askLinearly' to the function that makes the copy, make that function @NOINLINE@, and define it as 'GHC.Exts.noinline' applied to a lambda, as @copyArray@ below is.
-A pure copy is not enough however it is evaluated, even with @$!@ inside 'Control.Monad.Borrow.Pure.BO.Unsafe.unsafeSystemIOToBO'.
+Either allocate and fill the copy with IO actions in the state thread, as the vector instances do under 'Control.Monad.Borrow.Unsafe.unsafeSystemIOToBO', or pass a t'Control.Monad.Borrow.Pure.Linearly' taken with 'Control.Monad.Borrow.BO.askLinearly' to the function that makes the copy, make that function @NOINLINE@, and define it as 'GHC.Exts.noinline' applied to a lambda, as @copyArray@ below is.
+A pure copy is not enough however it is evaluated, even with @$!@ inside 'Control.Monad.Borrow.Unsafe.unsafeSystemIOToBO'.
 Neither is consuming the token beside the copy outside such a function, nor passing it to a function that is only @NOINLINE@ or only @OPAQUE@.
 Inside the function, consuming the token is enough.
 
@@ -47,8 +47,8 @@ A container that owns its contents must not clone them with 'dup2' at all.
 >
 > import Control.Functor.Linear qualified as Control
 > import Control.Monad.Borrow.Pure
-> import Control.Monad.Borrow.Pure.BO (evaluateBO)
-> import Control.Monad.Borrow.Pure.BO.Unsafe (Alias (..))
+> import Control.Monad.Borrow.BO (evaluateBO)
+> import Control.Monad.Borrow.Unsafe (Alias (..))
 > import Data.Array.Mutable.Linear (Array)
 > import Data.Array.Mutable.Linear.Internal qualified as ArrayInternal
 > import Data.Array.Mutable.Unlifted.Linear qualified as Unlifted
@@ -95,7 +95,7 @@ What is forced outside the action, such as through a bang on the argument of a w
 Evaluate such a call before the value is shared, with a strict field, @StrictData@, or the linear @$!@ of "Prelude.Linear" where the field is built, as in @Just PL.$! Array.map f arr@ with "Prelude.Linear" imported as @PL@; the @$!@ of "Prelude" does not take a linear argument.
 @$!@ reaches only the outermost constructor, so evaluate each such call that a record, a list or a vector holds, not only the container.
 -}
-module Control.Monad.Borrow.Pure.Clone (
+module Control.Monad.Borrow.Clone (
   Clone (..),
   genericClone,
   AsCopyable (..),
@@ -107,10 +107,10 @@ module Control.Monad.Borrow.Pure.Clone (
 ) where
 
 import Control.Functor.Linear qualified as Control
-import Control.Monad.Borrow.Pure.BO.Internal
-import Control.Monad.Borrow.Pure.Copyable
-import Control.Monad.Borrow.Pure.Lifetime.Token (Linearly)
-import Control.Monad.Borrow.Pure.Utils (coerceLin)
+import Control.Monad.Borrow.Copyable
+import Control.Monad.Borrow.Internal
+import Control.Monad.Borrow.Lifetime.Token (Linearly)
+import Control.Monad.Borrow.Utils (coerceLin)
 import Data.Array.Mutable.Linear (Array)
 import Data.Array.Mutable.Linear.Internal qualified as ArrayInternal
 import Data.Array.Mutable.Unlifted.Linear qualified as Unlifted
@@ -150,15 +150,15 @@ A type gets an instance in one of these ways:
 * a newtype over a type that has an instance, with @deriving newtype ('Clone')@;
 * a record or sum type whose fields are 'Clone', from the default method, with @deriving anyclass instance 'Clone' T@ once it has the t'Generics.Linear.Generic' instance of linear-generics (@Generics.Linear.TH.deriveGeneric ''T@, which takes @DataKinds@, @TemplateHaskell@ and @TypeFamilies@, and linear-generics among the dependencies);
 * an immutable, GC-owned value, such as a @Text@, by storing it as @t'Ur' Text@, whose 'Clone' shares its payload;
-* a type that holds a resource with no instance, by hand, as [Writing an instance by hand]("Control.Monad.Borrow.Pure.Clone#hand-written") describes.
+* a type that holds a resource with no instance, by hand, as [Writing an instance by hand]("Control.Monad.Borrow.Clone#hand-written") describes.
 
 The deriving clauses take @DerivingStrategies@, and @DerivingVia@ or @DeriveAnyClass@ where they name that strategy.
 
-'clone' evaluates what it copies, which matters for a value that is still an unevaluated call: see [Contents that are not evaluated yet]("Control.Monad.Borrow.Pure.Clone#lazy").
+'clone' evaluates what it copies, which matters for a value that is still an unevaluated call: see [Contents that are not evaluated yet]("Control.Monad.Borrow.Clone#lazy").
 -}
 class Clone a where
-  clone :: Share α a %1 -> BO α a
-  default clone :: (GenericClone a) => Share α a %1 -> BO α a
+  clone :: forall α w. Share α a %1 -> BO' w α a
+  default clone :: forall α w. (GenericClone a) => Share α a %1 -> BO' w α a
   clone = genericClone
 
 {- | Derive 'Clone' from 'Copyable': the clone is a 'copy' taken inside 'BO'.
@@ -248,8 +248,8 @@ deriving via AsCopyable Monoid.All instance Clone Monoid.All
 
 The elements are GC-owned, so the copy shares them, and nothing is required of them.
 The original is only read, so any number of 'Control.Monad.Borrow.Pure.parBO' branches may clone the same evaluated array at once.
-'clone' evaluates the array, however, and so runs whatever unevaluated call the array still is: see [Contents that are not evaluated yet]("Control.Monad.Borrow.Pure.Clone#lazy").
-This instance is the example in [Writing an instance by hand]("Control.Monad.Borrow.Pure.Clone#hand-written").
+'clone' evaluates the array, however, and so runs whatever unevaluated call the array still is: see [Contents that are not evaluated yet]("Control.Monad.Borrow.Clone#lazy").
+This instance is the example in [Writing an instance by hand]("Control.Monad.Borrow.Clone#hand-written").
 -}
 instance Clone (Array a) where
   clone = Unsafe.toLinear \(UnsafeAlias arr) -> Control.do
@@ -306,13 +306,13 @@ instance Clone (LinearSet.Set a) where
 
 type GenericClone a = (Generic a, GClone (Rep a))
 
-genericClone :: (GenericClone a) => Share α a %1 -> BO α a
+genericClone :: forall a α w. (GenericClone a) => Share α a %1 -> BO' w α a
 {-# INLINE genericClone #-}
 genericClone (UnsafeAlias x) = to Control.<$> gclone (UnsafeAlias (from x))
 
 type GClone :: forall {k}. (k -> Type) -> Constraint
 class GClone f where
-  gclone :: Share α (f x) %1 -> BO α (f x)
+  gclone :: forall α x w. Share α (f x) %1 -> BO' w α (f x)
 
 instance (Clone a) => GClone (K1 i a) where
   gclone = coerceLin $ clone @a
@@ -385,22 +385,22 @@ deriving via Generically (NonEmpty a) instance (Clone a) => Clone (NonEmpty a)
 
 -- | Lifting of the 'Clone' operation to unary type constructors.
 class Clone1 f where
-  liftClone :: (Share α a %1 -> BO α b) -> Share α (f a) %1 -> BO α (f b)
-  default liftClone :: (GenericClone1 f) => (Share α a %1 -> BO α b) -> Share α (f a) %1 -> BO α (f b)
+  liftClone :: forall α a b w. (Share α a %1 -> BO' w α b) -> Share α (f a) %1 -> BO' w α (f b)
+  default liftClone :: forall α a b w. (GenericClone1 f) => (Share α a %1 -> BO' w α b) -> Share α (f a) %1 -> BO' w α (f b)
   liftClone = genericLiftClone
 
-clone1 :: (Clone1 f, Clone a) => Share α (f a) %1 -> BO α (f a)
+clone1 :: forall f a α w. (Clone1 f, Clone a) => Share α (f a) %1 -> BO' w α (f a)
 {-# INLINE clone1 #-}
 clone1 = liftClone clone
 
 type GenericClone1 f = (Clone1 (Rep1 @Type f), Generic1 f)
 
-genericLiftClone :: forall f a b α. (GenericClone1 f) => (Share α a %1 -> BO α b) -> Share α (f a) %1 -> BO α (f b)
+genericLiftClone :: forall f a b α w. (GenericClone1 f) => (Share α a %1 -> BO' w α b) -> Share α (f a) %1 -> BO' w α (f b)
 {-# INLINE genericLiftClone #-}
 genericLiftClone f (UnsafeAlias x) =
   to1 Control.<$> liftClone f (UnsafeAlias $ from1 x)
 
-genericClone1 :: forall f a α. (GenericClone1 f, Clone a) => Share α (f a) %1 -> BO α (f a)
+genericClone1 :: forall f a α w. (GenericClone1 f, Clone a) => Share α (f a) %1 -> BO' w α (f a)
 {-# INLINE genericClone1 #-}
 genericClone1 = genericLiftClone clone
 

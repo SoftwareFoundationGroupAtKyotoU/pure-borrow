@@ -24,14 +24,14 @@ module Data.HashMap.RobinHood.Mutable.Linear.Internal (
 
 import Control.Functor.Linear (asks, runReader)
 import Control.Functor.Linear qualified as Control
-import Control.Monad.Borrow.Pure.BO (askLinearly, evaluateBO)
-import Control.Monad.Borrow.Pure.BO.Unsafe (Alias (..))
-import Control.Monad.Borrow.Pure.Clone (Clone (..))
-import Control.Monad.Borrow.Pure.Lifetime.Token (Linearly, withLinearly)
-import Control.Monad.Borrow.Pure.Lifetime.Token.Unsafe (
+import Control.Monad.Borrow.BO (askLinearly, evaluateBO)
+import Control.Monad.Borrow.Clone (Clone (..))
+import Control.Monad.Borrow.Lifetime.Token (Linearly, withLinearly)
+import Control.Monad.Borrow.Lifetime.Token.Unsafe (
   LinearOnly (..),
   LinearOnlyWitness (..),
  )
+import Control.Monad.Borrow.Unsafe (Alias (..))
 import Control.Syntax.DataFlow qualified as DataFlow
 import Data.Array.Mutable.Linear qualified as LA
 import Data.Bits (finiteBitSize, unsafeShiftR, xor, (.&.))

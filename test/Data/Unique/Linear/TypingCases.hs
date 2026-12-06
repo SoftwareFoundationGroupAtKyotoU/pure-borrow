@@ -6,8 +6,8 @@ module Data.Unique.Linear.TypingCases (
   module Data.Unique.Linear.TypingCases,
 ) where
 
+import Control.Monad.Borrow.Affine (Aff, Affine (..))
 import Control.Monad.Borrow.Pure (BO, Borrow, Clone (..), Copyable (..), Share)
-import Control.Monad.Borrow.Pure.Affine (Aff, Affine (..))
 import Data.Unique.Linear (UniqueSource)
 import Generics.Linear (Generic (..))
 import Prelude.Linear

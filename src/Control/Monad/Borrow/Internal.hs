@@ -27,8 +27,8 @@
 {-# OPTIONS_GHC -Wno-redundant-constraints #-}
 {-# OPTIONS_HADDOCK hide #-}
 
-module Control.Monad.Borrow.Pure.BO.Internal (
-  module Control.Monad.Borrow.Pure.BO.Internal,
+module Control.Monad.Borrow.Internal (
+  module Control.Monad.Borrow.Internal,
 ) where
 
 import Control.Applicative qualified as NonLinear
@@ -47,11 +47,12 @@ import Control.Exception (evaluate)
 import Control.Exception qualified as SystemIO
 import Control.Functor.Linear qualified as Control
 import Control.Monad qualified as NonLinear
-import Control.Monad.Borrow.Pure.Affine.Internal
-import Control.Monad.Borrow.Pure.Lifetime
-import Control.Monad.Borrow.Pure.Lifetime.Token
-import Control.Monad.Borrow.Pure.Lifetime.Token.Internal
-import Control.Monad.Borrow.Pure.Utils (coerceLin)
+import Control.Monad.Borrow.Affine.Internal
+import Control.Monad.Borrow.Lifetime
+import Control.Monad.Borrow.Lifetime.Token
+import Control.Monad.Borrow.Lifetime.Token.Internal
+import Control.Monad.Borrow.Utils (coerceLin)
+import Control.Monad.IO.Class.Linear (MonadIO (..))
 import Control.Monad.ST.Strict (ST)
 import Control.Syntax.DataFlow qualified as DataFlow
 import Data.Coerce qualified
@@ -69,7 +70,7 @@ import GHC.Base (TYPE)
 import GHC.Base qualified as GHC
 import GHC.Conc (ThreadId (..))
 import GHC.Conc.Sync (fromThreadId)
-import GHC.Exts (Multiplicity (..), State#, runRW#)
+import GHC.Exts (Multiplicity (..), RealWorld, State#, runRW#)
 import GHC.IO (unsafeUnmask)
 import GHC.ST qualified as ST
 import GHC.TypeError (ErrorMessage (..), Unsatisfiable, unsatisfiable)
@@ -84,24 +85,24 @@ import Prelude qualified as NonLinear
 -- NOTE: NOINLINE here is REALLY important, otherwise GHC will inline 'UnsafeLinearly' and common subexpression elimination
 -- causes severe soundness bug that the same expression reuses the same
 -- linear resource and sometimes SEGV.
-askLinearly :: BO α Linearly
+askLinearly :: forall α w. BO' w α Linearly
 {-# NOINLINE askLinearly #-}
 askLinearly = GHC.noinline $ Control.pure UnsafeLinearly
 
 {- | A witness that the 'Static' lifetime is ongoing, which it always is.
 
-To run a @'BO' 'Static'@ action inside @'BO' β@, 'Data.Coerce.Directed.upcast' it: 'Static' outlives every lifetime.
-This token is for the APIs that take a 'Now' explicitly: 'execBO' runs a @'BO' 'Static'@ action with it directly, while 'sexecBO' and 'Control.Monad.Borrow.Pure.BO.scope_' take an action at @'Static' '/\' β@, to which a @'BO' 'Static'@ action has to be upcast first.
-They hand the token back; drop it with @'consume' ('Control.Monad.Borrow.Pure.Affine.aff' now)@.
+To run a @'BO\'' w 'Static'@ action inside @'BO\'' w β@, 'Data.Coerce.Directed.upcast' it: 'Static' outlives every lifetime.
+This token is for the APIs that take a 'Now' explicitly: 'execBO' runs a @'BO' 'Static'@ action with it directly, 'execBIO' runs a @'BIO' 'Static'@ action with it, and 'sexecBO' and 'Control.Monad.Borrow.BO.scope_' take an action at @'Static' '/\' β@, to which a @'BO\'' w 'Static'@ action has to be upcast first.
+They hand the token back; drop it with @'consume' ('Control.Monad.Borrow.Affine.aff' now)@.
 
-Like 'askLinearly', it is only available inside 'BO', so the token is always bound linearly, and 'withLinearly' cannot turn it into an unrestricted 'Linearly'.
+Like 'askLinearly', it is only available inside 'BO\'', so the token is always bound linearly, and 'withLinearly' cannot turn it into an unrestricted 'Linearly'.
 -}
-nowStatic :: BO α (Now Static)
+nowStatic :: forall α w. BO' w α (Now Static)
 -- NOINLINE for the same reason as 'askLinearly': every bind must yield a distinct token.
 {-# NOINLINE nowStatic #-}
 nowStatic = GHC.noinline $ Control.pure UnsafeNow
 
-asksLinearlyM :: (Linearly %1 -> BO α r) %1 -> BO α r
+asksLinearlyM :: forall α r w. (Linearly %1 -> BO' w α r) %1 -> BO' w α r
 {-# INLINE asksLinearlyM #-}
 asksLinearlyM k = Control.do
   lin <- askLinearly
@@ -115,58 +116,112 @@ data ForBO α
 
 type role ForBO nominal
 
-{- | Computation returning @a@ that can be performed only during the lifetime @α@.
-     Internally it is a linear ST monad.
+{- | Computation returning @a@ that can be performed only during the lifetime @α@ in a world @w@.
+
+A lifetime @α@ records the duration during which borrowed resources remain valid.
+The world @w@ records which effects and thread invariants a computation may use.
 -}
-newtype BO α a = BO (State# (ForBO α) %1 -> (# State# (ForBO α), a #))
+type BO' :: Type -> Lifetime -> Type -> Type
+newtype BO' w α a = BO' (State# (ForBO α) %1 -> (# State# (ForBO α), a #))
 
-type role BO nominal representational
+type role BO' nominal nominal representational
 
--- A Generic instance derived for this abstract type would expose the hidden constructor or 'ForBO'.
+-- | The pure world, whose computations can be eliminated without 'System.IO.IO'.
+data Pure
+
+-- | Pure borrow monad.
+type BO = BO' Pure
+
+-- | Impure borrow monad, whose computations are eliminated in 'L.IO' or 'System.IO.IO'.
+type BIO = BO' RealWorld
+
+{- | A world that can sequence linear 'L.IO'.
+
+The method itself performs the lift, so an omitted method fails when lifting an action rather than silently granting permission.
+A world author must ensure that its runners sequence these effects in 'System.IO.IO' and preserve any additional invariants of the world.
+This grants arbitrary linear 'L.IO', including actions that block or fork; the world index does not sandbox raw 'System.IO.IO' protocols.
+-}
+class Impure w where
+  liftLinIO :: forall a α. L.IO a %1 -> BO' w α a
+
 instance
   ( Unsatisfiable
-      ( 'ShowType (BO α a)
+      ( 'Text "Cannot perform IO effects inside the pure borrow monad BO (world Pure)."
+          ':$$: 'Text "Use BIO (Control.Monad.Borrow.IO) or a custom Impure world instead."
+      )
+  ) =>
+  Impure Pure
+  where
+  liftLinIO = unsatisfiable
+
+instance Impure RealWorld where
+  liftLinIO = unsafeLinIOToBO
+  {-# INLINE liftLinIO #-}
+
+instance (Impure w) => MonadIO (BO' w α) where
+  liftIO = liftLinIO
+  {-# INLINE liftIO #-}
+
+{- | A world whose computations may run unchanged on an unbound worker thread.
+
+Declaring an instance asserts that computations of @w@ carry no thread-bound invariants, since parallel branches run on unbound worker threads and lose bound-thread affinity.
+Worlds with thread-affine invariants should reject this class with an 'Unsatisfiable' instance and provide their own fork-join delimiter.
+-}
+class Forkable w
+
+instance Forkable Pure
+
+instance Forkable RealWorld
+
+-- A Generic instance derived for this abstract type would expose the hidden constructor, 'ForBO', or the world parameter.
+instance
+  ( Unsatisfiable
+      ( 'ShowType (BO' w α a)
           ':<>: 'Text " has no Generic instance:"
           ':$$: 'Text "it is an abstract borrow-monad computation, whose constructor is hidden."
       )
   ) =>
-  Generic (BO α a)
+  Generic (BO' w α a)
   where
-  type Rep (BO α a) = V1
+  type Rep (BO' w α a) = V1
   from = unsatisfiable
   to = unsatisfiable
 
 instance
   ( Unsatisfiable
-      ( 'ShowType (BO α)
+      ( 'ShowType (BO' w α)
           ':<>: 'Text " has no Generic1 instance:"
           ':$$: 'Text "it is an abstract borrow-monad computation, whose constructor is hidden."
       )
   ) =>
-  Generic1 (BO α)
+  Generic1 (BO' w α)
   where
-  type Rep1 (BO α) = V1
+  type Rep1 (BO' w α) = V1
   from1 = unsatisfiable
   to1 = unsatisfiable
 
-instance (Semigroup w) => Semigroup (BO α w) where
+instance (Semigroup a) => Semigroup (BO' w α a) where
   (<>) = Control.liftA2 (<>)
   {-# INLINE (<>) #-}
 
-instance (Monoid w) => Monoid (BO α w) where
+instance (Monoid a) => Monoid (BO' w α a) where
   mempty = Control.pure mempty
   {-# INLINE mempty #-}
 
-unsafeUnBO :: BO α a %1 -> State# (ForBO α) %1 -> (# State# (ForBO α), a #)
+{- | Unwrap a 'BO\'' computation into its raw state-passing function.
+
+A custom world that eliminates a pure computation via 'runRW#' must guard entry with 'GHC.noDuplicate#' and hide demand on the continuation so that two threads entering one unevaluated run cannot duplicate linear effects.
+-}
+unsafeUnBO :: forall α a w. BO' w α a %1 -> State# (ForBO α) %1 -> (# State# (ForBO α), a #)
 {-# INLINE unsafeUnBO #-}
-unsafeUnBO (BO f) = f
+unsafeUnBO (BO' f) = f
 
 -- Functions rather than an equality: see Note [No equality between lifetimes].
-assocRBO :: BO ((α /\ β) /\ γ) a %1 -> BO (α /\ (β /\ γ)) a
+assocRBO :: forall α β γ a w. BO' w ((α /\ β) /\ γ) a %1 -> BO' w (α /\ (β /\ γ)) a
 {-# INLINE assocRBO #-}
 assocRBO = unsafeCastBO
 
-assocLBO :: BO (α /\ (β /\ γ)) a %1 -> BO ((α /\ β) /\ γ) a
+assocLBO :: forall α β γ a w. BO' w (α /\ (β /\ γ)) a %1 -> BO' w ((α /\ β) /\ γ) a
 {-# INLINE assocLBO #-}
 assocLBO = unsafeCastBO
 
@@ -188,65 +243,84 @@ The program that did it:
         (inner (outer (inner (outer (assocBOEq @β @α @α @())))))
 -}
 
-instance Data.Functor (BO α) where
-  fmap f (BO g) = BO \s -> case g s of
+instance Data.Functor (BO' w α) where
+  fmap f (BO' g) = BO' \s -> case g s of
     (# s', a #) -> (# s', f a #)
   {-# INLINE fmap #-}
 
-instance Control.Functor (BO α) where
-  fmap f (BO g) = BO \s -> case g s of
+instance Control.Functor (BO' w α) where
+  fmap f (BO' g) = BO' \s -> case g s of
     (# s', a #) -> (# s', f a #)
   {-# INLINE fmap #-}
 
-instance Data.Applicative (BO α) where
+instance Data.Applicative (BO' w α) where
   pure a = Control.pure a
   {-# INLINE pure #-}
 
   (<*>) = \f g -> f Control.<*> g
   {-# INLINE (<*>) #-}
 
-  liftA2 f (BO g) (BO h) = BO \s -> case g s of
+  liftA2 f (BO' g) (BO' h) = BO' \s -> case g s of
     (# s', a #) -> case h s' of
       (# s'', b #) -> (# s'', f a b #)
   {-# INLINE liftA2 #-}
 
-instance Control.Applicative (BO α) where
-  pure a = BO \s -> (# s, a #)
+instance Control.Applicative (BO' w α) where
+  pure a = BO' \s -> (# s, a #)
   {-# INLINE pure #-}
 
-  BO f <*> BO g = BO \s -> case f s of
+  BO' f <*> BO' g = BO' \s -> case f s of
     (# s', h #) -> case g s' of
       (# s'', a #) -> (# s'', h a #)
   {-# INLINE (<*>) #-}
 
-  liftA2 f (BO g) (BO h) = BO \s -> case g s of
+  liftA2 f (BO' g) (BO' h) = BO' \s -> case g s of
     (# s', a #) -> case h s' of
       (# s'', b #) -> (# s'', f a b #)
   {-# INLINE liftA2 #-}
 
-instance Control.Monad (BO α) where
-  BO fa >>= f = BO \s -> case fa s of
-    (# s', a #) -> (f a) PL.& \(BO g) -> g s'
+instance Control.Monad (BO' w α) where
+  BO' fa >>= f = BO' \s -> case fa s of
+    (# s', a #) -> (f a) PL.& \(BO' g) -> g s'
   {-# INLINE (>>=) #-}
 
-  BO fa >> BO fb = BO \s -> case fa s of
+  BO' fa >> BO' fb = BO' \s -> case fa s of
     (# s', () #) -> fb s'
   {-# INLINE (>>) #-}
 
--- | Unsafely converts a 'BO' computation to linear 'L.IO'.
-unsafeBOToLinIO :: BO α a %1 -> L.IO a
-{-# INLINE unsafeBOToLinIO #-}
-unsafeBOToLinIO (BO f) = L.IO (Unsafe.coerce f)
+{- | Unsafely converts a 'BO\'' computation to linear 'L.IO'.
 
-{- |
-Unsafely performs a linear 'L.IO' computation in 'BO' monad.
-
-This is really, really unsafe. If you don't know what you are doing,
-you MUST NOT use this function, otherwise you can break purity in a hard way.
+The caller must ensure that running the computation in 'L.IO' upholds the source world's invariants and does not leak borrows past the lifetime @α@.
 -}
-unsafeLinIOToBO :: L.IO a %1 -> BO α a
+unsafeBOToLinIO :: forall α a w. BO' w α a %1 -> L.IO a
+{-# INLINE unsafeBOToLinIO #-}
+unsafeBOToLinIO (BO' f) = L.IO (Unsafe.coerce f)
+
+{- | Unsafely performs a linear 'L.IO' computation in the 'BO\'' monad.
+
+This is really, really unsafe.
+The caller must ensure that the lifted effects uphold purity (when @w@ is 'Pure') or the target world's invariants (for custom worlds), and that borrows of @α@ do not escape.
+-}
+unsafeLinIOToBO :: forall a α w. L.IO a %1 -> BO' w α a
 {-# INLINE unsafeLinIOToBO #-}
-unsafeLinIOToBO (L.IO f) = BO (Unsafe.coerce f)
+unsafeLinIOToBO (L.IO f) = BO' (Unsafe.coerce f)
+
+{- | Embed a pure 'BO' computation in any 'Forkable' world without changing its lifetime or result.
+
+The destination world must be 'Forkable' because pure 'BO' computations may spawn unbound worker threads via 'parBO' over ambient-lifetime borrows.
+-}
+liftBO :: forall α a w. (Forkable w) => BO α a %1 -> BO' w α a
+{-# INLINE liftBO #-}
+liftBO (BO' f) = BO' f
+
+{- | Change a 'BIO' computation's world without establishing the destination world's invariants.
+
+The caller must establish those invariants, including any thread-affinity or scope requirements, before running the result.
+The destination world must remain 'Impure'.
+-}
+unsafeLiftBIO :: forall α a w. (Impure w) => BIO α a %1 -> BO' w α a
+{-# INLINE unsafeLiftBIO #-}
+unsafeLiftBIO = liftLinIO . unsafeBOToLinIO
 
 {-
 Note [Demand stays inside a BO run]
@@ -306,89 +380,111 @@ runBOResult bo = runBOResultWith bo id
 runBOResultWith :: BO α a %1 -> (a %1 -> b) %1 -> b
 {-# INLINE runBOResultWith #-}
 -- See Note [Demand stays inside a BO run].
-runBOResultWith (BO f) k = runBO# \s -> case f s of
+runBOResultWith (BO' f) k = runBO# \s -> case f s of
   (# s, !a #) -> dropState# s `PL.lseq` k a
+
+{- | Execute a 'BIO' computation in the lifetime of the given 'Now', and hand the 'Now' back once the computation is over.
+
+Both the source world and target monad are fixed to 'RealWorld' and 'L.IO' so this operation cannot bypass a custom world's runner or invariants.
+-}
+execBIO :: forall α a. BIO α a %1 -> Now α %1 -> L.IO (Now α, a)
+{-# INLINE execBIO #-}
+execBIO bo now = unsafeBOToLinIO Control.do
+  -- Force 'now' inside the IO state thread before running 'bo', so a bottom 'Now' fails before any effect runs.
+  now <- evaluateBO now
+  !a <- bo
+  -- The 'Now' comes back through 'reviveNow', after the computation's last effect: see Note [Owners handed back by reclaim].
+  now <- reviveNow now
+  Control.pure (now, a)
 
 {- | Hand a 'Now' back after the effects that precede it, through a barrier the optimizer cannot see through.
 
 Semantically this is 'Control.pure'.
 -}
-reviveNow :: Now α %1 -> BO β (Now α)
+reviveNow :: forall α β w. Now α %1 -> BO' w β (Now α)
 -- Opaque and threading the state token: see Note [Owners handed back by reclaim].
 {-# OPAQUE reviveNow #-}
-reviveNow now = BO \s -> (# s, now #)
+reviveNow now = BO' \s -> (# s, now #)
 
 dropState# :: State# a %1 -> ()
 {-# INLINE dropState# #-}
 dropState# = Unsafe.toLinear \ !_ -> ()
 
--- | See also 'Control.Monad.Borrow.Pure.scope'.
-sexecBO :: BO (α /\ β) a %1 -> Now α %1 -> BO β (Now α, a)
+-- | See also 'Control.Monad.Borrow.BO.scope_'.
+sexecBO :: forall α β a w. BO' w (α /\ β) a %1 -> Now α %1 -> BO' w β (Now α, a)
 {-# INLINE sexecBO #-}
 sexecBO f now = Control.do
-  a <- unsafeCastBO f
+  -- Force 'now' before running 'f', so a bottom 'Now' cannot execute 'f' on an ended lifetime's borrows.
+  now <- evaluateBO now
+  !a <- unsafeCastBO f
   -- See 'execBO': the 'Now' comes back after the computation's effects.
   now <- reviveNow now
   Control.pure (now, a)
 
-{- |
-Coerces lifetime in 'BO' computation usafely and brutally.
+{- | Coerces lifetime in a 'BO\'' computation unsafely and brutally.
 
-This is really, really unsafe. If you don't know what you are doing,
-you MUST NOT use this function, otherwise you will break the soundness of the type system.
+This is really, really unsafe.
+If you do not know what you are doing, you MUST NOT use this function, otherwise you will break the soundness of the type system.
 -}
-unsafeCastBO :: BO α a %1 -> BO β a
+unsafeCastBO :: forall α a β w. BO' w α a %1 -> BO' w β a
 {-# INLINE unsafeCastBO #-}
 unsafeCastBO = Unsafe.coerce
 
--- | Unsafely peforms a 'ST' computation in 'BO' monad.
-unsafeSTToBO :: ST s a %1 -> BO α a
+-- | Unsafely performs an 'ST' computation in the 'BO\'' monad.
+unsafeSTToBO :: forall s a α w. ST s a %1 -> BO' w α a
 {-# INLINE unsafeSTToBO #-}
-unsafeSTToBO (ST.ST f) = BO (Unsafe.coerce f)
+unsafeSTToBO (ST.ST f) = BO' (Unsafe.coerce f)
 
-{- |
-Unsafely peforms a 'BO' computation in 'ST' monad.
+{- | Unsafely performs a pure 'BO' computation in the 'ST' monad.
 
-This is really unsafe. If you don't know what you are doing, you MUST NOT use this function, otherwise you can break purity in a hard way.
+This is really unsafe.
+If you do not know what you are doing, you MUST NOT use this function, otherwise you can break purity in a hard way.
 -}
-unsafeBOToST :: BO α a %1 -> ST s a
+unsafeBOToST :: forall α a s. BO α a %1 -> ST s a
 {-# INLINE unsafeBOToST #-}
-unsafeBOToST (BO f) = ST.ST (Unsafe.coerce f)
+unsafeBOToST (BO' f) = ST.ST (Unsafe.coerce f)
 
-{- |
-Unsafely performs a standard, non-linear 'IO' computation in 'BO' monad.
+{- | Unsafely performs a standard, non-linear 'System.IO.IO' computation in the 'BO\'' monad.
 
-This is really, really unsafe. If you don't know what you are doing,
-you MUST NOT use this function, otherwise you can break purity in a hard way.
+This is really, really unsafe.
+The caller must ensure that the lifted effects uphold purity (when @w@ is 'Pure') or the target world's invariants (for custom worlds), and that borrows of @α@ do not escape.
 -}
-unsafeSystemIOToBO :: IO a %1 -> BO α a
+unsafeSystemIOToBO :: forall a α w. IO a %1 -> BO' w α a
 {-# INLINE unsafeSystemIOToBO #-}
-unsafeSystemIOToBO (GHC.IO a) = BO (Unsafe.coerce a)
+unsafeSystemIOToBO (GHC.IO a) = BO' (Unsafe.coerce a)
 
--- | Unsafely performs a 'BO' in the standard, non-linear 'IO' monad.
-unsafeBOToSystemIO :: BO α a %1 -> IO a
+{- | Unsafely performs a 'BO\'' computation in the standard, non-linear 'System.IO.IO' monad.
+
+The caller must ensure that running the computation in 'System.IO.IO' upholds the source world's invariants, consumes linear results exactly once, and does not leak borrows past the lifetime @α@.
+-}
+unsafeBOToSystemIO :: forall α a w. BO' w α a %1 -> IO a
 {-# INLINE unsafeBOToSystemIO #-}
-unsafeBOToSystemIO (BO f) = GHC.IO (Unsafe.coerce f)
+unsafeBOToSystemIO (BO' f) = GHC.IO (Unsafe.coerce f)
 
 unsafePerformEvaluateUndupableBO :: BO α a %1 -> a
 -- 'runBO#' makes the evaluation undupable already.
-unsafePerformEvaluateUndupableBO (BO f) = runBO# \s ->
+unsafePerformEvaluateUndupableBO (BO' f) = runBO# \s ->
   case f s of
     (# s, !a #) -> dropState# s `PL.lseq` a
 
-{- | Run two computations in parallel and return both results.
+{- | Run two computations in parallel on unbound worker threads and return both results.
+
+The world @w@ must be 'Forkable'.
+In an impure world such as 'BIO', parallel 'System.IO.IO' effects may interleave nondeterministically, even though exclusive borrows remain disjoint.
 
 Both computations can reach one value through a shared borrow, and a value that is not evaluated yet is evaluated by the first of them to force it, or by both when they force it at once.
 That is harmless unless evaluating it updates memory in place, as a call of linear-base's @Data.Array.Mutable.Linear.map@ does.
-The owners of this library evaluate what they store, but not a lazy field inside it: see [Contents that are not evaluated yet]("Control.Monad.Borrow.Pure.Clone#lazy").
+The owners of this library evaluate what they store, but not a lazy field inside it: see [Contents that are not evaluated yet]("Control.Monad.Borrow.Clone#lazy").
 
+Both branches run unmasked regardless of the caller's masking state: a 'BIO' branch that needs asynchronous-exception masking must install its own mask inside 'Control.Monad.IO.Class.Linear.liftSystemIOU'.
 If either computation throws an exception, 'parBO' stops the other, waits for it to stop, and rethrows the exception unchanged; if both throw, which of the two you get is unspecified.
-Stopping reaches only the other computation of this 'parBO': what that one started with a nested 'parBO' runs to completion.
+Stopping reaches only the other computation of this 'parBO': what that one started with a nested 'parBO' runs to completion, and is not joined before 'parBO' unwinds.
 A computation in a loop that never allocates is stopped only when the loop ends; compile its module with @-fno-omit-yields@ to make it stoppable.
-An asynchronous exception to the thread running 'parBO', such as from 'System.Timeout.timeout', does not stop the computations: forcing the interrupted value again collects their results.
+An asynchronous exception to the thread running 'parBO', such as from 'System.Timeout.timeout', does not stop the computations: in 'BO', forcing the interrupted value again collects their results; in 'BIO', the branches still run to completion and their 'System.IO.IO' effects may continue after the parent unwinds.
+Because nested descendants and branches after parent interruption are not joined before unwinding, do not rely on an enclosing 'System.IO.IO' @bracket@, @withForeignPtr@, or custom-world arena cleanup to outlive parallel 'BIO' descendants.
 After catching an exception from a computation that wrote memory from 'System.IO.IO' or 'Control.Monad.ST.ST', do not read or reuse that memory.
 -}
-parBO :: BO α a %1 -> BO α b %1 -> BO α (a, b)
+parBO :: forall α a b w. (Forkable w) => BO' w α a %1 -> BO' w α b %1 -> BO' w α (a, b)
 -- See Note [parBO and exceptions].
 parBO = Unsafe.toLinear2 \a b ->
   unsafeSystemIOToBO (parallelIO (unsafeBOToSystemIO a) (unsafeBOToSystemIO b))
@@ -544,7 +640,7 @@ ignoreExceptions :: NonLinear.IO () -> NonLinear.IO ()
 ignoreExceptions action =
   action `SystemIO.catch` \(_ :: SystemIO.SomeException) -> NonLinear.pure ()
 
-evaluateBO :: a %1 -> BO α a
+evaluateBO :: forall a α w. a %1 -> BO' w α a
 {-# INLINE evaluateBO #-}
 evaluateBO a = unsafeSystemIOToBO (Unsafe.toLinear SystemIO.evaluate a)
 
@@ -617,14 +713,14 @@ What it does carry is an obligation on /callers/.
 Any delimiter that runs a continuation and then hands the caller back the borrow it was given must restore it through this.
 Returning the caller's own occurrence instead lets common-subexpression elimination serve a post-scope read of the resource from a pre-scope one, across every write the scope performed.
 -}
-reviveAlias :: Alias ak a %1 -> BO α (Alias ak a)
+reviveAlias :: forall ak a α w. Alias ak a %1 -> BO' w α (Alias ak a)
 -- The OPAQUE and the state token are both load-bearing: see Note [Restoring a borrow must break its Core identity].
 {-# OPAQUE reviveAlias #-}
-reviveAlias a = BO \s -> (# s, a #)
+reviveAlias a = BO' \s -> (# s, a #)
 
 {- | 'reviveAlias' for a delimiter that also discharges its continuation's 'After': it hands back, in the same out-of-line call, an t'EndToken' for the sublifetime the delimiter has just closed.
 
-It restores a borrow or a bundle of them, such as the t'Control.Monad.Borrow.Pure.Experimental.Borrows.Muts' of 'Control.Monad.Borrow.Pure.Experimental.Borrows.reborrowings''.
+It restores a borrow or a bundle of them, such as the t'Control.Monad.Borrow.Experimental.Borrows.Muts' of 'Control.Monad.Borrow.Experimental.Borrows.reborrowings''.
 Discharging the 'After' with this token rather than with the constant 'UnsafeEnd' makes whatever the 'After' reclaims depend on the scope's effects.
 It carries the obligation of 'reviveAlias', and it asserts that @β@ has ended: call it only once the continuation typed in @β@, whose result type cannot mention @β@, has returned, as 'unsafeBorrowScope'' does.
 -}
@@ -635,13 +731,13 @@ reviveAliasWithEnd# a s = (# s, UnsafeEnd, a #)
 
 {- | An t'EndToken' taken from the state thread, for a delimiter that discharges an 'After' without restoring a borrow.
 
-It asserts that @β@ has ended: call it only once the computation typed in @β@, whose result type cannot mention @β@, has returned, as 'Control.Monad.Borrow.Pure.BO.srunBO' does.
+It asserts that @β@ has ended: call it only once the computation typed in @β@, whose result type cannot mention @β@, has returned, as 'Control.Monad.Borrow.BO.srunBO' does.
 A delimiter that applied the constant 'UnsafeEnd' instead could hand an owner back before the writes of its scope.
 -}
-endHere :: BO α (EndToken β)
+endHere :: forall α β w. BO' w α (EndToken β)
 -- See Note [Owners handed back by reclaim].
 {-# OPAQUE endHere #-}
-endHere = BO \s -> (# s, UnsafeEnd #)
+endHere = BO' \s -> (# s, UnsafeEnd #)
 
 -- | 'withEnd' for a token bound linearly, as the delimiters receive it.
 withEndL :: EndToken α %1 -> After α r %1 -> r
@@ -652,9 +748,9 @@ withEndL = Unsafe.toLinear withEnd
 
 It asserts that @β@ has ended; see 'reviveAliasWithEnd#'.
 -}
-restoreWithEnd :: forall β α a r. a %1 -> After β r %1 -> BO α (r, a)
+restoreWithEnd :: forall β α a r w. a %1 -> After β r %1 -> BO' w α (r, a)
 {-# INLINE restoreWithEnd #-}
-restoreWithEnd a after = BO \s -> case reviveAliasWithEnd# @β a s of
+restoreWithEnd a after = BO' \s -> case reviveAliasWithEnd# @β a s of
   (# s, end, restored #) -> (# s, (withEndL end after, restored) #)
 
 type role Alias nominal representational
@@ -754,10 +850,10 @@ instance (k ~ 'Borrow 'Share α) => Movable (Alias k a) where
   move = Unsafe.toLinear Ur
   {-# INLINE move #-}
 
-instance (α >= β, a <: b) => BO α a <: BO β b where
+instance (α >= β, a <: b) => BO' w α a <: BO' w β b where
   subtype = UnsafeSubtype
 
-instance (α >= β) => Subtype1 (BO α) (BO β) where
+instance (α >= β) => Subtype1 (BO' w α) (BO' w β) where
   subtype1 _ = UnsafeSubtype
 
 instance (α >= β, a <: b, b <: a) => Mut α a <: Mut β b where
@@ -824,7 +920,7 @@ So the evidence that the lifetime has ended carries the dependency, and the recl
 
 \* 'execBO' and 'sexecBO' hand their 'Now' back through 'reviveNow', an opaque action that runs after the computation's last effect;
 \* 'endLifetime' is opaque, so the 'EndToken' it derives from that 'Now' is the result of a call rather than a constant;
-\* the erased delimiters take their token from the state thread rather than using the constant 'UnsafeEnd': 'reviveAliasWithEnd#' restores the borrow, or the bundle, and hands back the token in one out-of-line call, and 'Control.Monad.Borrow.Pure.BO.srunBO' calls 'endHere';
+\* the erased delimiters take their token from the state thread rather than using the constant 'UnsafeEnd': 'reviveAliasWithEnd#' restores the borrow, or the bundle, and hands back the token in one out-of-line call, and 'Control.Monad.Borrow.BO.srunBO' calls 'endHere';
 \* 'reclaim' returns the owner through 'reviveOwner', an opaque function of the token.
 
 A read of the reclaimed owner is then a read of a call result whose inputs exist only once the scope's effects have run.
@@ -832,13 +928,13 @@ A read of the reclaimed owner is then a read of a call result whose inputs exist
 That holds only while the token stays an unknown value on its way from the call that produced it to 'reviveOwner'.
 If the optimizer learns which value a token is, it puts that value in place of the variable, and 'reviveOwner' is then applied to a constant and the pre-scope owner, which exist before the scope.
 With a single nullary constructor, forcing the token was enough to teach it: after a @case@ or a @seq@, the token is known to be that constructor.
-This happened: while 'withEnd' forced its token, the 'Control.Monad.Borrow.Pure.BO.srunBO' kernels of @Control.Monad.Borrow.Pure.OrderingSpec@, built with @-fno-state-hack@, read the owner before the scope's writes, and one handed back an inner reference the scope had already freed, on GHC 9.10, 9.12 and 9.14; a function written with the safe modules alone, forcing the token before 'withEnd', did the same.
+This happened: while 'withEnd' forced its token, the 'Control.Monad.Borrow.BO.srunBO' kernels of @Control.Monad.Borrow.Pure.OrderingSpec@, built with @-fno-state-hack@, read the owner before the scope's writes, and one handed back an inner reference the scope had already freed, on GHC 9.10, 9.12 and 9.14; a function written with the safe modules alone, forcing the token before 'withEnd', did the same.
 Two changes close it:
 
 \* 'EndToken' is a newtype over a type that has no constructors, so forcing a token tells GHC nothing: it stays the unknown result of the call.
   This is what protects a token that user code forces.
   A type with a single nullary constructor brings the problem back, and so does a newtype over one.
-  'Now', from which 'endLifetime' derives the token, is such a newtype for the same reason; see Note [Tokens are opaque values] in "Control.Monad.Borrow.Pure.Lifetime.Token.Internal".
+  'Now', from which 'endLifetime' derives the token, is such a newtype for the same reason; see Note [Tokens are opaque values] in "Control.Monad.Borrow.Lifetime.Token.Internal".
 \* 'withEnd' leaves the token alone, since nothing needs it forced before 'reviveOwner'.
   With the nullary token, that alone fixed the library's own delimiters, but not the user's function.
 
@@ -890,11 +986,11 @@ consumed exactly once. Since the lifetime indices have runtime-erased
 representations, no runtime lifetime token or lender is required.
 -}
 unsafeBorrowScope_ ::
-  forall bk α α' a r.
+  forall bk α α' a r w.
   (Consumable r) =>
   Mut α a %1 ->
-  (forall β. Borrow bk (β /\ α) a %(BorrowMultiplicity bk) -> BO (β /\ α') r) %1 ->
-  BO α' (Mut α a)
+  (forall β. Borrow bk (β /\ α) a %(BorrowMultiplicity bk) -> BO' w (β /\ α') r) %1 ->
+  BO' w α' (Mut α a)
 {-# INLINE unsafeBorrowScope_ #-}
 -- The borrow is restored through 'reviveAlias': see Note [Restoring a borrow must break its Core identity].
 unsafeBorrowScope_ = Unsafe.toLinear2 \mut k ->
@@ -916,10 +1012,10 @@ discharged here in the same way. The result type is fixed by the caller, so it
 cannot mention the private @β@ and no borrow at @β@ escapes in it.
 -}
 unsafeBorrowScope ::
-  forall bk α α' a r.
+  forall bk α α' a r w.
   Mut α a %1 ->
-  (forall β. Borrow bk (β /\ α) a %(BorrowMultiplicity bk) -> BO (β /\ α') r) %1 ->
-  BO α' (r, Mut α a)
+  (forall β. Borrow bk (β /\ α) a %(BorrowMultiplicity bk) -> BO' w (β /\ α') r) %1 ->
+  BO' w α' (r, Mut α a)
 {-# INLINE unsafeBorrowScope #-}
 unsafeBorrowScope = Unsafe.toLinear2 \mut k ->
   unsafeSrunBO_ Control.do
@@ -934,16 +1030,16 @@ restoring the original mutable borrow.
 Beyond the obligations of 'unsafeBorrowScope', the 'EndToken' supplied to
 'withEnd' comes from 'reviveAliasWithEnd#', which restores the borrow in the same call.
 Asserting that the sublifetime has ended is sound for the same reason it is in
-'Control.Monad.Borrow.Pure.BO.srunBO': the continuation has already returned, so
+'Control.Monad.Borrow.BO.srunBO': the continuation has already returned, so
 the sublifetime it was typechecked in is over by the time the token is applied,
 and the caller-fixed result type cannot mention that lifetime.
 Taking the token from the state thread, rather than using the constant 'UnsafeEnd', makes whatever the 'After' reclaims depend on the scope's effects.
 -}
 unsafeBorrowScope' ::
-  forall bk α α' a r.
+  forall bk α α' a r w.
   Mut α a %1 ->
-  (forall β. Borrow bk (β /\ α) a %(BorrowMultiplicity bk) -> BO (β /\ α') (After β r)) %1 ->
-  BO α' (r, Mut α a)
+  (forall β. Borrow bk (β /\ α) a %(BorrowMultiplicity bk) -> BO' w (β /\ α') (After β r)) %1 ->
+  BO' w α' (r, Mut α a)
 {-# INLINE unsafeBorrowScope' #-}
 -- See Note [Owners handed back by reclaim].
 unsafeBorrowScope' = Unsafe.toLinear2 \mut k ->
@@ -957,21 +1053,21 @@ type family BorrowMultiplicity bk where
   BorrowMultiplicity 'Share = Many
 
 {- |
-Run a rank-2 'BO' action in a statically delimited fresh sublifetime without
+Run a rank-2 'BO'' action in a statically delimited fresh sublifetime without
 constructing a runtime lifetime token.
 
 The action is typechecked parametrically for every private lifetime, so it
 cannot rely on the implementation's erased instantiation at the ambient
 lifetime or return a borrow at a caller-nameable lifetime. Existentially hiding
 the private lifetime supplies no evidence needed to use such a borrow in an
-ambient 'BO'. The state-token coercion executes the action exactly once. This
-is the non-finalizing analogue of 'srunBO'; it cannot eliminate 'After' or
+ambient 'BO''. The state-token coercion executes the action exactly once. This
+is the non-finalizing analogue of 'Control.Monad.Borrow.BO.srunBO'; it cannot eliminate 'After' or
 provide 'End' evidence.
 -}
 unsafeSrunBO_ ::
-  forall β a.
-  (forall α. BO (α /\ β) a) %1 ->
-  BO β a
+  forall β a w.
+  (forall α. BO' w (α /\ β) a) %1 ->
+  BO' w β a
 {-# INLINE unsafeSrunBO_ #-}
 unsafeSrunBO_ action = unsafeCastBO (action @β)
 

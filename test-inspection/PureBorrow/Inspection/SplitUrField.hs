@@ -27,8 +27,8 @@ module PureBorrow.Inspection.SplitUrField (
   splitSingle,
 ) where
 
-import Control.Monad.Borrow.Pure.BO (DistributesAlias, Mut, split)
-import Control.Monad.Borrow.Pure.BO.Unsafe (Alias (UnsafeAlias))
+import Control.Monad.Borrow.BO (DistributesAlias, Mut, split)
+import Control.Monad.Borrow.Unsafe (Alias (UnsafeAlias))
 import Data.Kind (Type)
 import Generics.Linear qualified as GL
 import Generics.Linear.TH (deriveGenericAnd1)

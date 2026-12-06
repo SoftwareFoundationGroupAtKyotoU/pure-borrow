@@ -15,8 +15,8 @@ import Control.Concurrent.DivideConquer.Linear
 import Control.Concurrent.DivideConquer.Linear qualified as DC
 import Control.Exception (evaluate)
 import Control.Functor.Linear qualified as Control
-import Control.Monad.Borrow.Pure.BO
-import Control.Monad.Borrow.Pure.Copyable
+import Control.Monad.Borrow.BO
+import Control.Monad.Borrow.Copyable
 import Control.Syntax.DataFlow qualified as DataFlow
 import Data.Complex (Complex (..), magnitude)
 import Data.List qualified as List
@@ -337,7 +337,7 @@ fanoutNodes shape@(Fanout _ leaf _) n
   | otherwise = 1 NonLinear.+ NonLinear.sum (NonLinear.map (fanoutNodes shape) (fanoutSizes shape n))
 
 -- | Increment the elements from @i@ below @n@ once each.
-incrementFrom :: (G.Vector v Int) => Int -> Int -> Mut β (UnrestrictedVector.Vector v Int) %1 -> BO β (Mut β (UnrestrictedVector.Vector v Int))
+incrementFrom :: (G.Vector v Int) => Int -> Int -> Mut β (UnrestrictedVector.Vector v Int) %1 -> BO' w β (Mut β (UnrestrictedVector.Vector v Int))
 incrementFrom i n v
   | i NonLinear.>= n = Control.pure v
   | otherwise = Control.do
@@ -345,7 +345,7 @@ incrementFrom i n v
       incrementFrom (i NonLinear.+ 1) n v
 
 -- | Every leaf increments each of its elements once, and every node counts itself.
-fanoutDC :: (G.Vector v Int) => Fanout -> DivideConquer () α [] (UnrestrictedVector.Vector v Int) Int
+fanoutDC :: (G.Vector v Int) => Fanout -> DivideConquer () α w [] (UnrestrictedVector.Vector v Int) Int
 fanoutDC shape@(Fanout _ leaf _) =
   DivideConquer
     { initialise = \v -> Control.pure (move (consume v))

@@ -12,9 +12,9 @@ module Control.Monad.Borrow.Pure.Lifetime.TokenSpec (
 ) where
 
 import Control.Exception (ErrorCall (..), SomeException, TypeError, displayException, evaluate, try)
-import Control.Monad.Borrow.Pure.Lifetime.Token (withLinearly)
+import Control.Monad.Borrow.Lifetime.Token (withLinearly)
+import Control.Monad.Borrow.Lifetime.Token.Unsafe (LinearOnly (..))
 import Control.Monad.Borrow.Pure.Lifetime.Token.TypingCases qualified as TypingCases
-import Control.Monad.Borrow.Pure.Lifetime.Token.Unsafe (LinearOnly (..))
 import Control.Monad.Borrow.Pure.Lifetime.TokenSpec.ClosedRun qualified as ClosedRun
 import Control.Monad.Borrow.Pure.Lifetime.TokenSpec.Forced qualified as Forced
 import Control.Monad.Borrow.Pure.Lifetime.TokenSpec.Strict qualified as Strict

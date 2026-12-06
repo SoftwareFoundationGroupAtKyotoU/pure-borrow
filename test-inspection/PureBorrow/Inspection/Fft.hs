@@ -6,10 +6,11 @@
 module PureBorrow.Inspection.Fft (
   test_fft,
   unboxedFftCombineLoop,
+  unboxedBioFftCombineLoop,
 ) where
 
 import Control.Concurrent.DivideConquer.Linear (combineLoop)
-import Control.Monad.Borrow.Pure.BO (BO, Mut)
+import Control.Monad.Borrow.BO (BIO, BO, Mut)
 import Data.Complex (Complex)
 import Data.Vector.Generic.Mutable qualified as Generic
 import Data.Vector.Generic.Mutable.Linear.Borrow.Unrestricted qualified as Vector
@@ -37,6 +38,25 @@ unboxedFftCombineLoop ::
   BO α ()
 {-# NOINLINE unboxedFftCombineLoop #-}
 unboxedFftCombineLoop = combineLoop
+
+{-# SPECIALIZE combineLoop ::
+  Int ->
+  Complex Double ->
+  Int ->
+  Complex Double ->
+  Mut α (Vector.Vector Unboxed.Vector (Complex Double)) %1 ->
+  BIO α ()
+  #-}
+
+unboxedBioFftCombineLoop ::
+  Int ->
+  Complex Double ->
+  Int ->
+  Complex Double ->
+  Mut α (Vector.Vector Unboxed.Vector (Complex Double)) %1 ->
+  BIO α ()
+{-# NOINLINE unboxedBioFftCombineLoop #-}
+unboxedBioFftCombineLoop = combineLoop
 
 test_fft :: TestTree
 test_fft =
@@ -71,6 +91,38 @@ test_fft =
                { testName =
                    Just
                      "combine loop contains no listed generic-vector operations"
+               }
+           )
+       )
+    , $( inspectTest
+           ( (hasNoTypeClasses 'unboxedBioFftCombineLoop)
+               { testName =
+                   Just "BIO combine loop has no type-class dictionaries"
+               }
+           )
+       )
+    , $( inspectTest
+           ( (hasNoType 'unboxedBioFftCombineLoop ''Boxed.MVector)
+               { testName =
+                   Just "BIO combine loop has no boxed-vector backing"
+               }
+           )
+       )
+    , $( inspectTest
+           ( ( doesNotUseAnyOf
+                 'unboxedBioFftCombineLoop
+                 [ 'combineLoop
+                 , 'Vector.unsafeGet
+                 , 'Vector.unsafeWrite
+                 , 'Generic.unsafeRead
+                 , 'Generic.unsafeWrite
+                 , 'Generic.basicUnsafeRead
+                 , 'Generic.basicUnsafeWrite
+                 ]
+             )
+               { testName =
+                   Just
+                     "BIO combine loop contains no listed generic-vector operations"
                }
            )
        )

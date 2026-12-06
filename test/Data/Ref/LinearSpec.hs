@@ -8,8 +8,8 @@ module Data.Ref.LinearSpec (
 
 import Control.Exception (ErrorCall (..), evaluate, try)
 import Control.Functor.Linear qualified as Control
+import Control.Monad.Borrow.Affine (Affine, aff, pop)
 import Control.Monad.Borrow.Pure (linearly, modifyBO)
-import Control.Monad.Borrow.Pure.Affine (Affine, aff, pop)
 import Data.Complex (Complex ((:+)))
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.Ref.Linear qualified as Ref

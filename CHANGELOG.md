@@ -1,5 +1,29 @@
 # Revision history for pure-borrow
 
+## Unreleased
+
+### Breaking changes
+
+- The borrowing core has moved from `Control.Monad.Borrow.Pure.*` to `Control.Monad.Borrow.*` (`Control.Monad.Borrow`, `Control.Monad.Borrow.BO`, `Control.Monad.Borrow.IO`, `Control.Monad.Borrow.Internal`, `Control.Monad.Borrow.Unsafe`, `Control.Monad.Borrow.Affine`, `Control.Monad.Borrow.Clone`, `Control.Monad.Borrow.Copyable`, `Control.Monad.Borrow.Lifetime`, `Control.Monad.Borrow.Lifetime.Token`, and `Control.Monad.Borrow.Experimental.*`).
+  `Control.Monad.Borrow.Pure` remains the pure prelude and tutorial module, re-exporting the pure borrowing API and `BO'`, `Pure`, and `Forkable`.
+  Replace imports of `Control.Monad.Borrow.Pure.*` submodules with the corresponding `Control.Monad.Borrow.*` module.
+- `BO` is now a type synonym `type BO = BO' Pure`, where `BO' w α a` is indexed by a nominal world `w` (`Pure` for pure borrowing, `RealWorld` for `BIO`, or a downstream custom world).
+  Borrowing combinators, `Clone.clone`, `Reborrowable`, container operations, and parallel combinators are generalized to `BO' w`, with `w` placed last in every `forall` binder list so existing visible type applications remain valid.
+  `Par w α a`, `DivideConquer c α w t a r`, and `Conquer c α w t a r` carry the world parameter `w`.
+  `parBO`, `Par`'s `Applicative` instances, `mapConcurrentlyOf`, `forConcurrentlyOf`, `liftBO`, `Data.Vector.Mutable.Linear.Borrow.qsort`, `Control.Concurrent.DivideConquer.Linear.qsort`, and the parallel runners of `Control.Concurrent.DivideConquer.Linear` require `Forkable w`, which both `Pure` and `RealWorld` satisfy; `BO'`-polymorphic helpers that fork or lift pure `BO` need `Forkable w` in their context.
+  `unsafeBOToST` in `Control.Monad.Borrow.Unsafe`, `Data.Vector.Mutable.Linear.Borrow.modifyBoxedVector`, and `Data.Vector.Mutable.Linear.Borrow.unsafeModifyBoxedMVector` stay restricted to pure `BO`.
+
+### Clarified
+
+- In `BIO`, `parBO` runs both branches unmasked on unbound worker threads regardless of the caller's masking state, and nested `parBO` grandchildren, `divideAndConquer` workers, and branches after an asynchronous exception to the parent thread are not stopped or joined before unwinding.
+  Do not rely on an enclosing `IO` `bracket`, `withForeignPtr`, or custom-world arena cleanup to outlive parallel `BIO` descendants.
+- `Control.Concurrent.DivideConquer.Linear.qsort` inherits `parBO`'s exception propagation and direct-sibling cancellation.
+
+### New
+
+- World-polymorphic borrowing and `IO` integration in `Control.Monad.Borrow` and `Control.Monad.Borrow.IO`: `BO'`, `Pure`, `BIO`, `Impure`, `Forkable`, `runBIO`, `runBIOLend`, `runBIO_`, `withBIO`, `execBIO`, `liftBO`, `MonadIO` for `BO' w` when `Impure w` holds, `unsafeLiftBIO` in `Control.Monad.Borrow.Unsafe`, and `UpdateAction'` in `Data.Vector.Generic.Mutable.Linear.Borrow.Experimental.Multiplicity`.
+- `Subtype1 (BO' w α) (BO' w β)` and `BO' w α a <: BO' w β b` generalize `BO` subtyping to any fixed world `w`, while nominal roles on `BO'`, `Par`, `DivideConquer`, and `Conquer` prevent crossing worlds.
+
 ## 0.2.0.0 - unreleased
 
 This release focuses on soundness, correctness, and ecosystem compatibility.

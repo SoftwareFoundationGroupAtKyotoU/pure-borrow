@@ -16,7 +16,7 @@ module PureBorrow.Inspection.SplitNonlinearField (
   splitWide,
 ) where
 
-import Control.Monad.Borrow.Pure.BO (DistributesAlias, Mut, split)
+import Control.Monad.Borrow.BO (DistributesAlias, Mut, split)
 import GHC.Exts qualified as GHC
 import Generics.Linear
 import Prelude.Linear

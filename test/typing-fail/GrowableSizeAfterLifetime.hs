@@ -8,7 +8,7 @@
 module GrowableSizeAfterLifetime where
 
 import Control.Functor.Linear qualified as Control
-import Control.Monad.Borrow.Pure.BO
+import Control.Monad.Borrow.BO
 import Control.Syntax.DataFlow qualified as DataFlow
 import Data.Vector.Mutable.Growable.Linear.Borrow qualified as Growable
 import Prelude.Linear

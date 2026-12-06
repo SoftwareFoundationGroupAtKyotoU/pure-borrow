@@ -19,8 +19,8 @@ module Data.Record.Linear.Borrow.Experimental.Split.TypingCases (
 ) where
 
 import Control.Functor.Linear qualified as Control
+import Control.Monad.Borrow.BO (upcast)
 import Control.Monad.Borrow.Pure (borrowLinearlyM, linearly, pureAfter, reborrowing, reclaim, runBO, splitPair)
-import Control.Monad.Borrow.Pure.BO (upcast)
 import Data.Coerce (coerce)
 import Data.Record.Linear.Borrow.Experimental.Split (
   RecordLabel,

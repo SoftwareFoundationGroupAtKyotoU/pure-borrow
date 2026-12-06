@@ -5,8 +5,8 @@
 
 module SubtypeDerivingVia where
 
+import Control.Monad.Borrow.Lifetime (Static)
 import Control.Monad.Borrow.Pure (Mut)
-import Control.Monad.Borrow.Pure.Lifetime (Static)
 import Data.Coerce.Directed (type (<:))
 
 data Payload = Payload

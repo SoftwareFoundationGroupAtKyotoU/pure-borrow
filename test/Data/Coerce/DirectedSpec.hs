@@ -15,6 +15,7 @@ module Data.Coerce.DirectedSpec (
 
 import Control.Exception qualified as Exception
 import Control.Functor.Linear qualified as Control
+import Control.Monad.Borrow.Lifetime.Internal (Lifetime (Al))
 import Control.Monad.Borrow.Pure (
   After (..),
   BO,
@@ -33,7 +34,6 @@ import Control.Monad.Borrow.Pure (
   type (<=),
   type (>=),
  )
-import Control.Monad.Borrow.Pure.Lifetime.Internal (Lifetime (Al))
 import Control.Syntax.DataFlow qualified as DataFlow
 import Data.Coerce.Directed (Subtype1, upcast, upcast1, type (<:))
 import Data.Coerce.Directed.TypingCases

@@ -15,8 +15,8 @@ module PureBorrow.Inspection.CopyNonlinearField (
   copyWideCounted,
 ) where
 
-import Control.Monad.Borrow.Pure.BO (Share)
-import Control.Monad.Borrow.Pure.Copyable (Copyable (copy))
+import Control.Monad.Borrow.BO (Share)
+import Control.Monad.Borrow.Copyable (Copyable (copy))
 import GHC.Exts qualified as GHC
 import Generics.Linear
 import Prelude.Linear

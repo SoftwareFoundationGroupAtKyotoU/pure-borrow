@@ -5,9 +5,9 @@
 
 module SubtypeVariance where
 
-import Control.Monad.Borrow.Pure.BO (After, BO, Lend, Mut, Share)
-import Control.Monad.Borrow.Pure.Lifetime (Static)
-import Control.Monad.Borrow.Pure.Lifetime.Internal (Lifetime (Al))
+import Control.Monad.Borrow.BO (After, BO, Lend, Mut, Share)
+import Control.Monad.Borrow.Lifetime (Static)
+import Control.Monad.Borrow.Lifetime.Internal (Lifetime (Al))
 import Data.Coerce.Directed (upcast, upcast1)
 import Generics.Linear (Generically1)
 import Generics.Linear.TH (deriveGenericAnd1)

@@ -18,9 +18,13 @@ This module is meant for library authors who want to build a new API on top of P
 This module provides internals of 'BO' and 'Alias', which can break the soundness guarded by the role system.
 We __STRONGLY__ recommend to you to import only the needed parts of the definitions, and not to import everything or qualified.
 -}
-module Control.Monad.Borrow.Pure.BO.Unsafe (
+module Control.Monad.Borrow.Unsafe (
   -- * Internal definitions and utilities of core types.
-  BO (..),
+  BO' (..),
+  BO,
+  BIO,
+  unsafeLiftBIO,
+  unsafeCastBO,
   Alias (..),
   unsafeUnalias,
   unsafeMapAlias,
@@ -29,13 +33,13 @@ module Control.Monad.Borrow.Pure.BO.Unsafe (
 
   -- * Ending a sublifetime in a delimiter of your own
 
-  -- | A delimiter that discharges an 'Control.Monad.Borrow.Pure.Lifetime.Token.After' must take its t'Control.Monad.Borrow.Pure.Lifetime.Token.EndToken' from the state thread, as these do, rather than build one: an owner it hands back could otherwise be read before the writes of its scope.
+  -- | A delimiter that discharges an 'Control.Monad.Borrow.Lifetime.Token.After' must take its t'Control.Monad.Borrow.Lifetime.Token.EndToken' from the state thread, as these do, rather than build one: an owner it hands back could otherwise be read before the writes of its scope.
   restoreWithEnd,
   reviveAliasWithEnd#,
   endHere,
   withEndL,
 
-  -- * Conversions from/to 'BO' monad.
+  -- * Conversions from/to 'BO\'' monad.
   unsafeBOToLinIO,
   unsafeLinIOToBO,
   unsafeBOToSystemIO,
@@ -45,4 +49,4 @@ module Control.Monad.Borrow.Pure.BO.Unsafe (
   unsafeUnBO,
 ) where
 
-import Control.Monad.Borrow.Pure.BO.Internal
+import Control.Monad.Borrow.Internal

@@ -4,9 +4,9 @@
 module LinearOnlyDerivingVia where
 
 -- The token modules are imported whole, so that a constructor any of them exported would be in scope.
-import Control.Monad.Borrow.Pure.Lifetime.Token
-import Control.Monad.Borrow.Pure.Lifetime.Token.Internal
-import Control.Monad.Borrow.Pure.Lifetime.Token.Unsafe
+import Control.Monad.Borrow.Lifetime.Token
+import Control.Monad.Borrow.Lifetime.Token.Internal
+import Control.Monad.Borrow.Lifetime.Token.Unsafe
 import GHC.Exts (Any)
 
 data Dummy = Dummy

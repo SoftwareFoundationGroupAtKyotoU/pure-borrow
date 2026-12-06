@@ -94,7 +94,7 @@ The scheduler used by `divideAndConquer` does not propagate worker exceptions re
 A custom `Unsatisfiable` error: the element type contains mutable state (`Vector`, `Ref`, `HashMap`, …) and must not be `Copyable`.
 Work through a borrow of the element (`VL.get` returns one), or `clone` it inside `BO` if you really need an independent copy.
 
-## `Overlapping instances for Control.Monad.Borrow.Pure.BO.Internal.GDistributeAlias`
+## `Overlapping instances for Control.Monad.Borrow.Internal.GDistributeAlias`
 
 `split` cannot tell yet whether a field of type `b` is an `Ur`, which it keeps, or another type, which it refuses, because `b` is still a variable, in a polymorphic signature or in a type family that does not reduce.
 In a function, add `DistributesAlias (T b)` to its signature; in a derived instance, declare the field as `Ur b`, kept at every `b`, or derive where the type reduces, as in `deriving anyclass instance DistributesAlias (T Int)`.
@@ -134,6 +134,16 @@ GHC reports a missing one with `No instance for` or `Could not deduce`, sometime
 It happens when the type has none, since `deriving Generic` gives base's class and not linear-generics': derive it with `deriveGeneric` or `deriveGenericAnd1` from `Generics.Linear.TH`.
 It also happens when the instance is written for particular choices of the last argument only; write it for every choice of it, as the Template Haskell does.
 Two types that differ in more than their last argument have no such instance to look for, and fall back to `Coercible`, which reports the lifetimes as `Couldn't match type`: derive through `Generically1` if only the last two differ, as described in [references/lifetimes.md](lifetimes.md), or write the instance by hand.
+
+## `Cannot perform IO effects in a pure BO computation.`
+
+You called `liftSystemIOU` (or another `MonadIO` method) in a pure `BO` computation (world `Pure`).
+Run the computation in `BIO` via `Control.Monad.Borrow.IO` (`runBIO`, `runBIO_`, `withBIO`), or keep the effectful part outside `runBO` and lift pure helpers into `BIO` with `liftBO`.
+
+## `No instance for 'Forkable w'`
+
+A world-polymorphic helper called `parBO`, `Par`, `mapConcurrentlyOf`, `VL.qsort`, or a parallel `divideAndConquer` runner without constraining `w`.
+Add `Forkable w` to the helper's signature (or specialize to `BO` or `BIO`, both of which are `Forkable`).
 
 ## Parallel code runs sequentially
 

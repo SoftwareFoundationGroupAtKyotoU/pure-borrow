@@ -17,9 +17,9 @@ Only safe modules are imported.
 module PureBorrow.NoStateHack.ForcedToken (kernels, givenAway) where
 
 import Control.Functor.Linear qualified as Control
+import Control.Monad.Borrow.BO (execBO, sexecBO)
+import Control.Monad.Borrow.Lifetime.Token (EndToken, SomeNow (..), endLifetime, newLifetime, newLifetime', withEnd)
 import Control.Monad.Borrow.Pure
-import Control.Monad.Borrow.Pure.BO (execBO, sexecBO)
-import Control.Monad.Borrow.Pure.Lifetime.Token (EndToken, SomeNow (..), endLifetime, newLifetime, newLifetime', withEnd)
 import Control.Syntax.DataFlow qualified as DataFlow
 import Data.Ref.Linear qualified as Ref
 import Data.Ref.Linear.Borrow qualified as RefB

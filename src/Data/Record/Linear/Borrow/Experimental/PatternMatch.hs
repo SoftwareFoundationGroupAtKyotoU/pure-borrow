@@ -51,11 +51,11 @@ module Data.Record.Linear.Borrow.Experimental.PatternMatch (
   RecordLabel' (),
 ) where
 
+import Control.Monad.Borrow.Affine (Affine (..), AsAffine (..))
+import Control.Monad.Borrow.Affine.Unsafe (unsafeAff)
+import Control.Monad.Borrow.BO
+import Control.Monad.Borrow.Internal
 import Control.Monad.Borrow.Pure
-import Control.Monad.Borrow.Pure.Affine (Affine (..), AsAffine (..))
-import Control.Monad.Borrow.Pure.Affine.Unsafe (unsafeAff)
-import Control.Monad.Borrow.Pure.BO
-import Control.Monad.Borrow.Pure.BO.Internal
 import Data.Kind (Constraint, Type)
 import Data.Proxy (Proxy (..))
 import Data.Record.Linear.Borrow.Experimental.Utils (HasDeclaredField (..))
@@ -68,7 +68,7 @@ import Unsafe.Linear qualified as Unsafe
 
 {- $setup
 
->>> import Control.Monad.Borrow.Pure.BO.Internal (BorrowKind(..))
+>>> import Control.Monad.Borrow.Internal (BorrowKind(..))
 -}
 
 {- |
@@ -126,7 +126,7 @@ Consider the following:
 >>> :set -XTemplateHaskell -XDataKinds -XTypeFamilies
 >>> import Data.Ref.Linear (Ref)
 >>> import Data.Vector.Mutable.Linear.Borrow (Vector)
->>> import Control.Monad.Borrow.Pure.BO
+>>> import Control.Monad.Borrow.BO
 >>> import Generics.Linear.TH (deriveGeneric)
 >>> :{
 data MyRecord = MyRecord { int :: Ref Int, strs :: Vector String, bool :: Ref Bool }

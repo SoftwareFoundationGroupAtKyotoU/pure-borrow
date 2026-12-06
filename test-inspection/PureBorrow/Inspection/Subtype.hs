@@ -32,8 +32,8 @@ module PureBorrow.Inspection.Subtype (
   refUpcast1PolyFunctor,
 ) where
 
+import Control.Monad.Borrow.Lifetime.Internal (Lifetime (Al))
 import Control.Monad.Borrow.Pure (Mut, Share, Static, upcast, type (<:), type (>=))
-import Control.Monad.Borrow.Pure.Lifetime.Internal (Lifetime (Al))
 import Data.Coerce.Directed (Subtype1, upcast1)
 import Generics.Linear qualified as GL
 import Generics.Linear.TH (deriveGeneric, deriveGenericAnd1)

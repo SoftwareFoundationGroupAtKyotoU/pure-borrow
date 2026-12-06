@@ -33,6 +33,7 @@ module Control.Concurrent.Queue.ChaseLev (
 ) where
 
 import Control.Monad (forM_, unless, when, (<$!>))
+import Control.Monad.Primitive (RealWorld)
 import Data.Atomics (loadLoadBarrier, storeLoadBarrier, writeBarrier)
 import Data.Bits ((.&.))
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
@@ -40,7 +41,6 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.Primitive.Array (MutableArray)
 import Data.Primitive.Array qualified as Array
 import Data.Primitive.PrimVar (PrimVar, casInt, newPrimVar, readPrimVar, writePrimVar)
-import GHC.Exts (RealWorld)
 import GHC.TypeError (ErrorMessage (..), Unsatisfiable, unsatisfiable)
 import Generics.Linear qualified as GL
 import Math.NumberTheory.Logarithms (intLog2')

@@ -64,4 +64,4 @@ take (Source v) = evaluateBO $ take# v
 
 put :: Sink a %1 -> a %1 -> BO α ()
 {-# INLINE put #-}
-put (Sink v) !a = evaluateBO $ put# v a
+put (Sink v) a = evaluateBO $ put# v a

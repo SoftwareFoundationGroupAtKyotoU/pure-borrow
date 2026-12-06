@@ -53,9 +53,9 @@ import Data.V.Linear.Internal (V (..))
 import Data.Vector qualified as V
 -- import Debug.Trace (traceEventIO)
 import GHC.Exts qualified as GHC
-import GHC.IO qualified as GHC
 import GHC.TypeLits (KnownNat)
 import Prelude.Linear
+import System.IO.Unsafe (unsafePerformIO)
 import System.Random.Stateful (Random (randoms), RandomGen, StdGen, mkStdGen, randomR)
 import Unsafe.Linear qualified as Unsafe
 import Prelude qualified as P
@@ -79,7 +79,7 @@ data MasterQueuePool a = MasterQueuePool
 
 instance Consumable (MasterQueuePool a) where
   {-# NOINLINE consume #-}
-  consume = GHC.noinline $ Unsafe.toLinear \MasterQueuePool {..} -> GHC.unsafePerformIO do
+  consume = GHC.noinline $ Unsafe.toLinear \MasterQueuePool {..} -> unsafePerformIO do
     P.mapM_ close pools
     P.mapM_ (flip tryPutMVar ()) switches
     atomically do

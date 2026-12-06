@@ -34,10 +34,16 @@ import Data.Vector qualified as V
 import GHC.TypeError (ErrorMessage (..), Unsatisfiable, unsatisfiable)
 import GHC.TypeNats (KnownNat, natVal)
 import Generics.Linear (Generic (..), V1)
+import Numeric.Natural (Natural)
 import Prelude.Linear
 import Unsafe.Linear qualified as Unsafe
 import Prelude qualified as NL
 
+{- | A linearly owned source of non-overlapping 'Int' values.
+
+Uniqueness is scoped to a single 'new' call and the sources split from it; two separate 'new' calls may emit overlapping values.
+Arithmetic is performed in 'Int', so ranges remain disjoint while the accumulated step fits within 'Int'.
+-}
 data UniqueSource where
   -- | Seed, multiplier, constant.
   UniqueSource :: !Int %1 -> !Int %1 -> !Int %1 -> UniqueSource
@@ -64,9 +70,11 @@ instance Consumable UniqueSource where
         consume constant
   {-# INLINE consume #-}
 
+-- | Create a fresh 'UniqueSource'.
 new :: Linearly %1 -> UniqueSource
 new lin = lin `lseq` UniqueSource 0 1 0
 
+-- | Draw the next value from a 'UniqueSource'.
 sample :: UniqueSource %1 -> (Int, UniqueSource)
 sample =
   Unsafe.toLinear \(UniqueSource x a b) ->
@@ -90,24 +98,62 @@ split =
           , UniqueSource (q + 1) (a * 2) b
           )
 
-splitN :: Int -> UniqueSource %1 -> V.Vector UniqueSource
-{-# INLINE splitN #-}
-splitN n = Unsafe.toLinear \(UniqueSource x a b) ->
-  let (q, r) = x `quotRem` n
-   in V.generate n \((+ r) -> i) ->
-        let (offx, offb) = i `quotRem` n
-            !x = q + offx
-         in UniqueSource x (a * n) (b + a * offb)
+{- | Split a 'UniqueSource' into @n@ disjoint sources in a linear list.
 
+Returns @[]@ (after consuming the source) when @n <= 0@.
+-}
+splitN :: Int -> UniqueSource %1 -> [UniqueSource]
+-- SAFETY: 'Unsafe.toLinear' consumes the linear 'UniqueSource' once to read its
+-- pure '!Int' arithmetic state and partitions its remaining range into @n@
+-- disjoint linear sources returned in a linear list.
+splitN n = Unsafe.toLinear \src@(UniqueSource x a b) ->
+  if n <= 0
+    then consume src `lseq` []
+    else
+      let !(q, r) = x `quotRem` n
+          !an = a * n
+          !splitPt = n - r
+          go k
+            | k >= n = []
+            | k < splitPt =
+                let !u = UniqueSource q an (b + a * (r + k))
+                 in u : go (k + 1)
+            | otherwise =
+                let !u = UniqueSource (q + 1) an (b + a * (k - splitPt))
+                 in u : go (k + 1)
+       in go 0
+
+-- | Split a 'UniqueSource' into a statically sized linear vector of @n@ disjoint sources.
 splitV :: forall n. (KnownNat n) => UniqueSource %1 -> V n UniqueSource
 {-# INLINE splitV #-}
-splitV = V . splitN (fromIntegral $ natVal $ Proxy @n)
+-- SAFETY: 'Data.V.Linear.Internal.V' requires 'V.length vec == natVal (Proxy @n)'.
+-- We inspect 'natVal (Proxy @n)' as a 'Natural' first so @0@ yields 'V.empty',
+-- values exceeding 'maxBound :: Int' fail explicitly, and 'V.generate n' builds
+-- a vector of exact length @n@ with disjoint linear 'UniqueSource' elements.
+splitV = Unsafe.toLinear \src@(UniqueSource x a b) ->
+  let nNat :: Natural
+      nNat = natVal (Proxy @n)
+   in if nNat NL.== 0
+        then consume src `lseq` V V.empty
+        else
+          if nNat NL.> fromIntegral (maxBound :: Int)
+            then consume src `lseq` error ("splitV: size " <> show nNat <> " exceeds maxBound :: Int")
+            else
+              let !n = fromIntegral nNat :: Int
+                  !(q, r) = x `quotRem` n
+                  !an = a * n
+                  !splitPt = n - r
+               in V $
+                    V.generate n \k ->
+                      if k < splitPt
+                        then UniqueSource q an (b + a * (r + k))
+                        else UniqueSource (q + 1) an (b + a * (k - splitPt))
 
-split3 :: UniqueSource -> (UniqueSource, UniqueSource, UniqueSource)
+split3 :: UniqueSource %1 -> (UniqueSource, UniqueSource, UniqueSource)
 split3 = elim (,,) . splitV
 
-split4 :: UniqueSource -> (UniqueSource, UniqueSource, UniqueSource, UniqueSource)
+split4 :: UniqueSource %1 -> (UniqueSource, UniqueSource, UniqueSource, UniqueSource)
 split4 = elim (,,,) . splitV
 
-split5 :: UniqueSource -> (UniqueSource, UniqueSource, UniqueSource, UniqueSource, UniqueSource)
+split5 :: UniqueSource %1 -> (UniqueSource, UniqueSource, UniqueSource, UniqueSource, UniqueSource)
 split5 = elim (,,,,) . splitV

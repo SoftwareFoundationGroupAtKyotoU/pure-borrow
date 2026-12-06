@@ -54,9 +54,11 @@ Some modules (for example the hash map) use one lifetime for both; call them in 
 | `BO α a <: BO β b` | `α >= β`, `a <: b` |
 | `Lend α a <: Lend β b` | `α <= β`, `a <: b` (reclaiming later is always fine) |
 | `After α a <: After β b` | `α <= β`, `a <: b` |
+| `(a %p -> b) <: (a' %q -> b')` | `a' <: a`, `b <: b'`, `p <= q` (`One <= Many`: a linear function can stand in for an unrestricted one, never the other way round) |
 
 `subShare :: (α >= β) => Share α a -> Share β a` is the inference-friendly special case for shared borrows.
 Type applications often help `upcast` pick the target lifetime.
+When `upcast` compares two function types whose multiplicities are distinct type variables (`p` and `q`), GHC rejects it with `Cannot satisfy: multiplicity p <= q`; require the upcast itself in the signature instead, as in `((a %p -> b) <: (a %q -> b))`.
 
 A type of your own gets the relation componentwise by deriving it via `Generically`, once it has the `Generic` instance of linear-generics (`deriveGeneric ''Two`):
 

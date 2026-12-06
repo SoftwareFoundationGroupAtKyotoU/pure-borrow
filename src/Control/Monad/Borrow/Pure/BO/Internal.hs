@@ -610,7 +610,7 @@ It is also one-directional -- it stops a post-scope read being served from a pre
 
 {- | Return a borrow to the caller of a delimiter, through a barrier the optimizer cannot see through.
 
-Semantically this is `Control.pure` at 'Alias', and it carries no proof obligation of its own: its argument and result types are identical, so it cannot widen a 'Share' into a 'Mut', relabel a 'Lend', or lengthen a lifetime, and the `BO` index it returns at is as free as `Control.pure`'s already is.
+Semantically this is 'Control.pure' at 'Alias', and it carries no proof obligation of its own: its argument and result types are identical, so it cannot widen a 'Share' into a 'Mut', relabel a 'Lend', or lengthen a lifetime, and the 'BO' index it returns at is as free as 'Control.pure''s already is.
 That is also why it comes with no @TypingCases@ entry: there is no program that should stop typechecking because of it.
 
 What it does carry is an obligation on /callers/.

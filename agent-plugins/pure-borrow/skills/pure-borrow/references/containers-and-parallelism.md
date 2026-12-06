@@ -69,14 +69,14 @@ RefB.readShare :: (α >= β) => Share α (Ref a) %1 -> BO β (Ur (Share α a))
 RefB.copyRef :: (Copyable a, α >= β) => Borrow k α (Ref a) %1 -> BO β a
 ```
 
-`Ref a` owns its content linearly and is `Consumable` when `a` is.
+`Ref a` owns its content linearly, is `Consumable` when `a` is, and is `Affine` only when `a` is `Affine` (drop a `Ref` holding non-`Affine` contents such as a boxed `Vector` with `consume`, not `pop (aff ref)`).
 `Ref.new` evaluates its contents to WHNF when the reference itself is evaluated, which borrowing it does; the element-owning `fromList`s likewise evaluate each element before storing it.
 An `undefined` placeholder therefore raises even if the borrowed owner is never read, and expensive elements can be computed sequentially in the parent before a fork.
 Build expensive work inside its branch, or wrap a GC-owned value in a lazy `Ur` box when it should remain unevaluated.
 WHNF does not force nested lazy fields: evaluate an in-place linear-base operation before placing it in a field that multiple branches may read, using a strict field or the linear `$!` from `Prelude.Linear`.
 A `Share` is represented by its target, so storing a `Share` in a strict owner evaluates that target too.
 The runner guards evaluation demanded inside its action, including unboxed writes, while retaining strict arithmetic inside the run.
-An explicit force outside the action, such as a bang on a wrapper function's argument, remains outside that guard; `-feager-blackholing` also defeats the documented protection.
+An explicit force outside the action, such as a bang on a wrapper function's argument, remains outside that guard.
 Prefer `update` over read-then-write: it traverses once and can report what it replaced.
 
 ## Parallelism

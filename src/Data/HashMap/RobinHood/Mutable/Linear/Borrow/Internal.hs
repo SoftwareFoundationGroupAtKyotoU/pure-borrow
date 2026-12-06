@@ -3,6 +3,7 @@
 {-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE GeneralizedNewtypeDeriving #-}
 {-# LANGUAGE QualifiedDo #-}
+{-# LANGUAGE RoleAnnotations #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
 {-# LANGUAGE NoImplicitPrelude #-}
@@ -63,6 +64,9 @@ instance
 
 -- | A plan that 'Data.HashMap.RobinHood.Mutable.Linear.Borrow.Unsafe.lookupForInsert' made on a miss, good for one 'Data.HashMap.RobinHood.Mutable.Linear.Borrow.Unsafe.unsafeInsertPrepared' into the same table before anything else changes it.
 newtype InsertPlan k = InsertPlan (Raw.InsertPlan k)
+
+-- Nominal in the key: the plan caches a fingerprint and bucket index for the key's Hashable/Eq instances.
+type role InsertPlan nominal
 
 -- A Generic instance derived for this abstract type would expose the hidden constructor.
 instance

@@ -16,6 +16,7 @@ module Data.Vector.Generic.Mutable.Linear.Borrow.Experimental.Multiplicity.Inter
   module Data.Vector.Generic.Mutable.Linear.Borrow.Experimental.Multiplicity.Internal,
 ) where
 
+import Control.Exception (evaluate)
 import Control.Functor.Linear qualified as Control
 import Control.Monad.Borrow.Pure.BO
 import Control.Monad.Borrow.Pure.BO.Unsafe
@@ -32,11 +33,11 @@ import Data.Vector.Generic.Mutable qualified as GM
 import Data.Vector.Mutable (RealWorld)
 import GHC.Exts (Multiplicity (..))
 import GHC.Exts qualified as GHC
-import GHC.IO (evaluate, unsafePerformIO)
 import GHC.Stack (HasCallStack)
 import GHC.TypeError
 import Generics.Linear (Generic (..), Generic1 (..), V1)
 import Prelude.Linear hiding (head, last, splitAt)
+import System.IO.Unsafe (unsafePerformIO)
 import Unsafe.Linear qualified as Unsafe
 import Prelude qualified as NonLinear
 
@@ -315,7 +316,6 @@ class KnownMultiplicity p where
   mEvaluateStored :: a -> IO a
 
 instance KnownMultiplicity Many where
-  {-# SPECIALIZE instance KnownMultiplicity Many #-}
   mMove = Unsafe.toLinear Ur
   {-# INLINE mMove #-}
 
@@ -352,7 +352,6 @@ instance KnownMultiplicity Many where
   {-# INLINE mEvaluateStored #-}
 
 instance KnownMultiplicity One where
-  {-# SPECIALIZE instance KnownMultiplicity One #-}
   mMove = id
   {-# INLINE mMove #-}
   toVector = Unsafe.toLinear \(v :: Vector One v a) ->

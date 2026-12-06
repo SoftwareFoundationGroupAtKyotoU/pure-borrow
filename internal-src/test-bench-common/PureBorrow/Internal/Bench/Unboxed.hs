@@ -42,8 +42,8 @@ import Data.Vector.Unboxed.Mutable.Growable.Linear.Borrow qualified as Growable
 import Data.Vector.Unboxed.Mutable.Growable.Linear.Borrow.Internal qualified as GrowableInternal
 import Data.Vector.Unboxed.Mutable.Linear.Borrow qualified as Vector
 import Data.Vector.Unboxed.Mutable.Linear.Borrow.Internal qualified as VectorInternal
-import GHC.IO (unsafePerformIO)
 import Prelude.Linear
+import System.IO.Unsafe (unsafePerformIO)
 import Test.Tasty.Bench hiding (defaultMain)
 import Test.Tasty.Bench qualified as Bench
 import Unsafe.Linear qualified as Unsafe
@@ -157,11 +157,7 @@ pureBorrowGrowableUnboxedNoGrowthKernel input =
     (ownerLinear, runLinear) <- dup linear
     runBO runLinear Control.do
       (vector, lend) <-
-        borrowM
-          ( Growable.unsafeFromMutable
-              (unsafePerformIO (U.thaw input))
-              ownerLinear
-          )
+        borrowM (Growable.fromVector input ownerLinear)
       vector <-
         Growable.withContent_ vector \content ->
           pureBorrowWorker (U.length input) 0 content

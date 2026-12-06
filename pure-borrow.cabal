@@ -3,8 +3,8 @@ name: pure-borrow
 version: 0.2.0.0
 synopsis: Rust-style borrowing in Linear Haskell with purity
 description:
-  This package realizes rust-style borrowing in Linear Haskell with purity and concurrency support.
-  See "Control.Monad.Borrow.Pure" for the main API documentation, and see our paper [/Pure Borrowing: Linear Haskell Meets Rust-Style Borrowing/](https://arxiv.org/abs/2604.15290) by Y. Matsushita and H. Ishii for the details.
+  This package realizes Rust-style borrowing in Linear Haskell with purity and concurrency support.
+  See "Control.Monad.Borrow.Pure" for the main API documentation, and see our paper [/Pure Borrow: Linear Haskell Meets Rust-Style Borrowing/](https://arxiv.org/abs/2604.15290) by Y. Matsushita and H. Ishii for the details.
 
 license: BSD-3-Clause
 license-file: LICENSE
@@ -36,10 +36,10 @@ flag examples
 flag slow
   description:
     Restore the previous, sublifetime-allocating implementations of the
-    scalar borrow scopes (`sharing`, `sharing'`, `sharing_`, `reborrowing`,
-    `reborrowing'`, `reborrowing_`), of their plural counterparts
-    (`reborrowings`, `reborrowings'`, `reborrowings_`), of `srunBO`/`srunBO_`
-    and of `copyAtMut`. These build the sublifetime at runtime, with a token
+    scalar borrow scopes (@sharing@, @sharing'@, @sharing_@, @reborrowing@,
+    @reborrowing'@, @reborrowing_@), of their plural counterparts
+    (@reborrowings@, @reborrowings'@, @reborrowings_@), of @srunBO@\/@srunBO_@
+    and of @copyAtMut@. These build the sublifetime at runtime, with a token
     and a lender, where the default implementations delimit exactly the same
     sublifetime statically. Enable to A/B the two against each other, or to
     check whether a suspected miscompilation or unsoundness is attributable
@@ -68,14 +68,14 @@ common base-defaults
     -Wredundant-constraints
     -Wunused-packages
 
-  build-depends: base >=4.17 && <5
+  build-depends: base >=4.20.1 && <5
 
 common defaults
   import: base-defaults
-  build-depends: linear-base >=0.7
+  build-depends: linear-base >=0.7 && <0.9
 
 common examples
-  import: defaults
+  import: base-defaults
 
   if flag(examples)
     buildable: True
@@ -96,20 +96,17 @@ library
   if flag(slow)
     cpp-options: -DPURE_BORROW_SLOW_SCOPES
   build-depends:
-    array,
-    atomic-primops,
-    containers,
-    deepseq,
-    hashable,
-    hybrid-vectors,
-    integer-logarithms,
-    linear-generics,
-    primitive,
-    random,
-    stm,
-    stm-chans,
-    vector,
-    vector-algorithms,
+    atomic-primops >=0.8,
+    containers >=0.6,
+    deepseq >=1.4,
+    hashable >=1.4,
+    integer-logarithms >=1.0.2,
+    linear-generics >=0.2,
+    primitive >=0.8,
+    random >=1.2,
+    stm >=2.5,
+    stm-chans >=3.0,
+    vector >=0.13,
 
   hs-source-dirs: src
   -- cabal-gild: discover src --exclude src/**/Utils.hs --exclude src/**/Utils/**/*.hs
@@ -176,9 +173,6 @@ library
     Control.Monad.Borrow.Pure.Utils
     Data.Record.Linear.Borrow.Experimental.Utils
 
-  build-tool-depends: cabal-gild:cabal-gild >=1.6.0.0
-  build-depends:
-
 test-suite pure-borrow-test
   import: defaults
   default-language: GHC2021
@@ -224,6 +218,8 @@ test-suite pure-borrow-test
     Data.Record.Linear.Borrow.Experimental.Split.TypingCases
     Data.Record.Linear.Borrow.Experimental.SplitSpec
     Data.Ref.LinearSpec
+    Data.Unique.Linear.TypingCases
+    Data.Unique.LinearSpec
     Data.Vector.Generic.Mutable.Growable.Linear.Borrow.Unrestricted.TypingCases
     Data.Vector.Generic.Mutable.Growable.Linear.Borrow.UnrestrictedSpec
     Data.Vector.Generic.Mutable.Linear.Borrow.Experimental.Multiplicity.TypingCases
@@ -250,19 +246,19 @@ test-suite pure-borrow-test
     tasty-discover:tasty-discover >=5.0.1
 
   build-depends:
-    containers,
-    deepseq,
-    falsify,
-    hashable,
-    linear-generics,
+    containers >=0.6,
+    deepseq >=1.4,
+    falsify >=0.2 && <0.4,
+    hashable >=1.4,
+    linear-generics >=0.2,
     pure-borrow,
     pure-borrow:test-bench-common,
-    random,
-    tasty,
-    tasty-expected-failure,
-    tasty-hunit,
-    unordered-containers,
-    vector,
+    random >=1.2,
+    tasty >=1.4,
+    tasty-expected-failure >=0.12,
+    tasty-hunit >=0.10,
+    unordered-containers >=0.2,
+    vector >=0.13.1,
 
 -- Keep Core inspections in a separate component: in the larger main test
 -- component GHC leaves concrete generic-vector dictionaries unspecialized.
@@ -308,13 +304,13 @@ test-suite pure-borrow-inspection
     tasty-discover:tasty-discover >=5.0.1
 
   build-depends:
-    linear-generics,
+    linear-generics >=0.2,
     pure-borrow,
     pure-borrow:test-bench-common,
-    tasty,
-    tasty-expected-failure,
-    tasty-inspection-testing,
-    vector,
+    tasty >=1.4,
+    tasty-expected-failure >=0.12,
+    tasty-inspection-testing >=0.2,
+    vector >=0.13,
 
 -- The owner kernels and the forced-token kernels, with GHC's state hack switched off.
 -- The flag is set for the whole component because it did not take effect in one module's OPTIONS_GHC of pure-borrow-test; see test-no-state-hack/Main.hs.
@@ -347,8 +343,8 @@ test-suite pure-borrow-no-state-hack
 
   build-depends:
     pure-borrow,
-    tasty,
-    tasty-hunit,
+    tasty >=1.4,
+    tasty-hunit >=0.10,
 
 test-suite pure-borrow-unoptimised
   import: defaults
@@ -367,11 +363,11 @@ test-suite pure-borrow-unoptimised
 
   build-depends:
     pure-borrow,
-    tasty,
-    tasty-hunit,
+    tasty >=1.4,
+    tasty-hunit >=0.10,
 
 test-suite pure-borrow-doctests
-  import: defaults
+  import: base-defaults
 
   -- NOTE: the older GHC has a bug where REPL segfaults with LinearTypes.
   -- See: https://gitlab.haskell.org/ghc/ghc/-/issues/26565#note_645783
@@ -381,7 +377,7 @@ test-suite pure-borrow-doctests
   type: exitcode-stdio-1.0
   hs-source-dirs: doctests
   main-is: doctests.hs
-  -- cabal-gild: discover doctests --exclude=test/doctests.hs
+  -- cabal-gild: discover doctests --exclude=doctests/doctests.hs
   other-modules:
   ghc-options:
     -O2
@@ -403,12 +399,11 @@ library test-bench-common
     PureBorrow.Internal.Bench.Worklist.Resume
 
   build-depends:
-    base >=4.7 && <5,
-    deepseq,
-    linear-generics,
+    deepseq >=1.4,
+    linear-generics >=0.2,
     pure-borrow,
-    tasty-bench,
-    vector,
+    tasty-bench >=0.3,
+    vector >=0.13,
 
   ghc-options: -O2
   default-language: GHC2021
@@ -425,13 +420,12 @@ benchmark qsort-bench
     "-with-rtsopts=-N -s"
 
   build-depends:
-    base >=4.7 && <5,
     pure-borrow,
-    random,
-    tasty,
-    tasty-bench,
-    vector,
-    vector-algorithms,
+    random >=1.2,
+    tasty >=1.4,
+    tasty-bench >=0.3,
+    vector >=0.13,
+    vector-algorithms >=0.8,
 
   default-language: GHC2021
 
@@ -468,15 +462,14 @@ benchmark pure-borrow-bench
     tasty-discover:tasty-discover >=5.0.1
 
   build-depends:
-    base >=4.7 && <5,
-    deepseq,
-    hashable,
+    deepseq >=1.4,
+    hashable >=1.4,
     pure-borrow,
     pure-borrow:test-bench-common,
-    tasty,
-    tasty-bench,
-    unordered-containers,
-    vector,
+    tasty >=1.4,
+    tasty-bench >=0.3,
+    unordered-containers >=0.2,
+    vector >=0.13,
 
   default-language: GHC2021
 
@@ -492,12 +485,11 @@ benchmark fft-bench
     "-with-rtsopts=-N -s"
 
   build-depends:
-    base >=4.7 && <5,
     pure-borrow,
-    random,
-    tasty,
-    tasty-bench,
-    vector,
+    random >=1.2,
+    tasty >=1.4,
+    tasty-bench >=0.3,
+    vector >=0.13,
 
   default-language: GHC2021
 
@@ -516,16 +508,15 @@ library demo-impl
     PureBorrow.Demo.QSort
 
   build-depends:
-    base >=4.7 && <5,
-    deepseq,
-    directory,
-    filepath,
-    fmlist,
-    optparse-applicative,
+    deepseq >=1.4,
+    directory >=1.3,
+    filepath >=1.4,
+    fmlist >=0.9,
+    optparse-applicative >=0.17,
     pure-borrow,
-    random,
-    vector,
-    vector-algorithms,
+    random >=1.2,
+    vector >=0.13,
+    vector-algorithms >=0.8,
 
   default-language: GHC2021
 
@@ -534,16 +525,14 @@ executable qsort
   main-is: qsort.hs
   hs-source-dirs: app
   build-depends:
-    base >=4.7 && <5,
-    pure-borrow:demo-impl,
+    pure-borrow:demo-impl
 
 executable fft
   import: examples
   main-is: fft.hs
   hs-source-dirs: app
   build-depends:
-    base >=4.7 && <5,
-    pure-borrow:demo-impl,
+    pure-borrow:demo-impl
 
 executable convert-qsort-bench-csv
   import: base-defaults
@@ -560,13 +549,12 @@ executable convert-qsort-bench-csv
     buildable: False
 
   build-depends:
-    base >=4.7 && <5,
-    bytestring,
-    cassava,
-    monoidal-containers,
-    optparse-applicative,
-    text,
-    unordered-containers,
-    vector,
+    bytestring >=0.11,
+    cassava >=0.5,
+    monoidal-containers >=0.6,
+    optparse-applicative >=0.17,
+    text >=2.0,
+    unordered-containers >=0.2,
+    vector >=0.13,
 
   default-language: GHC2021

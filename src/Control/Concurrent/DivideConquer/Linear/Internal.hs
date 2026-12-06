@@ -40,28 +40,28 @@ combineLoop ::
   Mut α (Vector.Vector v (Complex Double)) %1 ->
   BO α ()
 {-# INLINEABLE combineLoop #-}
-combineLoop !half !root !index !weight vector
+combineLoop !half !root !index !weight vector0
   | index >= half =
-      Control.pure (consume vector)
+      Control.pure (consume vector0)
   | otherwise = Control.do
-      (Ur evenValue, vector) <-
-        Vector.unsafeGet index vector
-      (Ur oddValue, vector) <-
-        Vector.unsafeGet (half + index) vector
+      (Ur evenValue, vector1) <-
+        Vector.unsafeGet index vector0
+      (Ur oddValue, vector2) <-
+        Vector.unsafeGet (half + index) vector1
       let !weightedOdd = weight P.* oddValue
-      vector <-
+      vector3 <-
         Vector.unsafeWrite
           index
           (evenValue P.+ weightedOdd)
-          vector
-      vector <-
+          vector2
+      vector4 <-
         Vector.unsafeWrite
           (half + index)
           (evenValue P.- weightedOdd)
-          vector
+          vector3
       combineLoop
         half
         root
         (index + 1)
         (weight P.* root)
-        vector
+        vector4

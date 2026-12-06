@@ -6,7 +6,7 @@ description: >-
   Always load the linear-haskell skill too.
 license: BSD-3-Clause
 compatibility: >-
-  pure-borrow, at the version that `pure-borrow-version` below records, on GHC 9.10.3 or 9.12.4+ (recommended) with linear-base >= 0.7.
+  pure-borrow, at the version that `pure-borrow-version` below records, on GHC 9.10.2+ (9.12.4+ recommended) with linear-base >= 0.7 && < 0.9.
   Requires the linear-haskell skill.
 metadata:
   author: Hiromi Ishii

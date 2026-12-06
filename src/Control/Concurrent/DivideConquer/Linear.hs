@@ -75,9 +75,9 @@ import Data.V.Linear.Internal (V (..))
 import Data.Vector qualified as V
 import Data.Vector.Generic qualified as G
 import Data.Vector.Generic.Mutable.Linear.Borrow.Unrestricted qualified as Vector
-import Data.Vector.Internal.Check (HasCallStack)
 import Data.Vector.Mutable.Linear.Borrow qualified as LV
 import GHC.Generics qualified as GHC
+import GHC.Stack (HasCallStack)
 import GHC.TypeNats (SomeNat (..), someNatVal)
 import Generics.Linear.TH (deriveGenericAnd1)
 import Math.NumberTheory.Logarithms (intLog2)
@@ -199,7 +199,7 @@ divideAndConquer' ::
   Mut α a %1 ->
   BO β (r, Mut α a)
 divideAndConquer' g n DivideConquer {..} ini
-  | n == 0 = error ("divideAndConquer: # of workers must be positive, but got: " <> show n) ini
+  | n <= 0 = error ("divideAndConquer: # of workers must be positive, but got: " <> show n) ini
   | otherwise =
       upcast @(BO _ (r, Mut _ a)) @(BO β (r, Mut α a)) $
         reborrowing' ini \(ini :: Mut γ a) ->

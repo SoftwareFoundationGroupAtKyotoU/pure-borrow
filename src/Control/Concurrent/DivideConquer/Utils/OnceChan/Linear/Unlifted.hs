@@ -31,26 +31,31 @@ type role Source# representational
 
 type role Sink# nominal
 
+-- SAFETY: Each primitive opens its own 'GHC.runRW#' and calls 'GHC.noDuplicate#'
+-- before touching the underlying 'GHC.MVar#' or forcing its payload, and stays
+-- 'NOINLINE' + 'GHC.noinline' so GHC cannot CSE, float, or duplicate channel effects.
 new# :: Linearly %1 -> (# Sink# a, Source# a #)
 {-# NOINLINE new# #-}
-new# = GHC.noinline $ Unsafe.toLinear $ \_ ->
+new# = GHC.noinline $ Unsafe.toLinear \lin ->
   GHC.runRW# \s ->
-    case GHC.newMVar# s of
-      (# _, !v #) -> (# Sink# v, Source# v #)
+    case GHC.seq# lin (GHC.noDuplicate# s) of
+      (# s, _ #) -> case GHC.newMVar# s of
+        (# _, !v #) -> (# Sink# v, Source# v #)
 
 take# :: Source# a %1 -> a
-{-# INLINE take# #-}
+{-# NOINLINE take# #-}
 take# = GHC.noinline $ Unsafe.toLinear \(Source# mv) ->
   GHC.runRW# \s ->
-    case GHC.takeMVar# mv s of
+    case GHC.takeMVar# mv (GHC.noDuplicate# s) of
       (# _, !a #) -> a
 
 put# :: Sink# a %1 -> a %1 -> ()
 {-# NOINLINE put# #-}
-put# = GHC.noinline $ Unsafe.toLinear2 \(Sink# mv) !a ->
+put# = GHC.noinline $ Unsafe.toLinear2 \(Sink# mv) a ->
   GHC.runRW# \s ->
-    case GHC.putMVar# mv a s of
-      !_ -> ()
+    case GHC.seq# a (GHC.noDuplicate# s) of
+      (# s, a #) -> case GHC.putMVar# mv a s of
+        !_ -> ()
 
 instance LinearOnly (Sink# a) where
   linearOnly = UnsafeLinearOnly

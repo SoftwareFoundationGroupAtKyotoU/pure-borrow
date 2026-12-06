@@ -29,7 +29,7 @@ import Data.Semigroup qualified as Sem
 import Data.Tuple (Solo)
 import Data.Unrestricted.Linear
 import Data.Word
-import GHC.Base
+import GHC.Exts (Multiplicity (..))
 import GHC.TypeError (ErrorMessage (..), Unsatisfiable, unsatisfiable)
 import Generics.Linear
 import Numeric.Natural (Natural)
@@ -72,8 +72,7 @@ unaff (UnsafeAff !a) = a
 
 {- | You can bring unrestricted resources into 'Aff' context.
 
-Note that, when you use 'aff' to bring a foreign resource (e.g. 'Foreign.Ptr'),
-it is user's responsibility to ensure 'Forign.free' is called on the resource after the @'Aff' ('Foreign.Ptr' a)@ is popped.
+Note that when you use 'affu' to bring a foreign resource (e.g. @Foreign.Ptr.Ptr@), it is the user's responsibility to ensure @Foreign.Marshal.Alloc.free@ is called on the resource after the @'Aff' (Ptr a)@ is popped.
 -}
 affu :: a -> Aff a
 affu = UnsafeAff
@@ -208,7 +207,7 @@ deriving via (Maybe a) instance (Affine a) => Affine (Mon.Last a)
 
 -- * Generics
 
-{- | We need this instead of 'Generically' becuase
+{- | We need this instead of 'Generically' because
 it gives a different 'Consumable' instance.
 -}
 newtype GenericallyAffine a = GenericallyAffine a
@@ -228,8 +227,8 @@ instance (GenericAffine a) => Affine (GenericallyAffine a) where
 genericAff :: (GenericAffine a) => a %1 -> Aff a
 genericAff a = to Data.<$> gaff (from a)
 
-{- | A constraint synonym for types for which 'Affine' instance
-can be safely derived via 'Generically'.
+{- | A constraint synonym for types for which an 'Affine' instance
+can be safely derived via 'GenericallyAffine'.
 -}
 class (Generic a, GAffine (Rep a)) => GenericAffine a
 

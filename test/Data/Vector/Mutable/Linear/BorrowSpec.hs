@@ -435,7 +435,7 @@ test_modifyBoxed =
         moveCount <- readIORef moves
         moveCount @?= 3
     , testCase "modifyBoxedVector requires Movable elements" do
-        result <- Exception.try @Exception.SomeException (Exception.evaluate (V.length badModifyNonMovable))
+        result <- Exception.try @Exception.TypeError (Exception.evaluate (V.length badModifyNonMovable))
         case result of
           Left exception ->
             assertBool

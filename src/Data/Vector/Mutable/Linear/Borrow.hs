@@ -18,7 +18,6 @@ module Data.Vector.Mutable.Linear.Borrow (
   fromList,
   fromVector,
   unsafeFromVector,
-  fromMutable,
   unsafeFromMutable,
   toVector,
   toList,
@@ -52,6 +51,7 @@ module Data.Vector.Mutable.Linear.Borrow (
   divide,
 ) where
 
+import Control.Exception (evaluate)
 import Control.Functor.Linear qualified as Control
 import Control.Monad.Borrow.Pure.BO
 import Control.Monad.Borrow.Pure.BO.Unsafe
@@ -69,9 +69,9 @@ import Data.Vector.Mutable (RealWorld)
 import Data.Vector.Mutable qualified as MV
 import Data.Vector.Mutable.Linear.Borrow.Internal (Vector (..))
 import GHC.Exts qualified as GHC
-import GHC.IO (evaluate, unsafePerformIO)
 import GHC.Stack (HasCallStack)
 import Prelude.Linear hiding (head, last, splitAt)
+import System.IO.Unsafe (unsafePerformIO)
 import Unsafe.Linear qualified as Unsafe
 import Prelude qualified as NonLinear
 
@@ -121,15 +121,6 @@ fromVector = GHC.noinline $ Unsafe.toLinear \v l ->
     Vector $!
       unsafePerformIO $!
         Unsafe.toLinear V.thaw v
-
--- | /O(n)/. Clone a 'V.MVector' from @vector@ package to a 'Vector'.
-fromMutable :: MV.MVector s a %1 -> Linearly %1 -> Vector a
-{-# NOINLINE fromMutable #-}
-fromMutable = GHC.noinline $ Unsafe.toLinear \v l ->
-  l `lseq` do
-    Vector $!
-      unsafePerformIO $!
-        Unsafe.toLinear MV.clone (Unsafe.coerce v)
 
 {- | Take ownership of a boxed mutable vector from @vector@ without copying.
 
@@ -216,7 +207,7 @@ set i a v = DataFlow.do
   case len of
     Ur len ->
       if i < 0 || i >= len
-        then error ("get: index " <> show i <> " out of bound: " <> show len) v a
+        then error ("set: index " <> show i <> " out of bound: " <> show len) v a
         else unsafeSet i a v
 
 -- | 'set' without bound check.
@@ -289,7 +280,7 @@ update i k v = DataFlow.do
   case len of
     Ur len ->
       if i < 0 || i >= len
-        then error ("set: index " <> show i <> " out of bound: " <> show len) v k
+        then error ("update: index " <> show i <> " out of bound: " <> show len) v k
         else unsafeUpdate i k v
 
 modify :: (α >= β) => Int -> (a %1 -> a) %1 -> Mut α (Vector a) %1 -> BO β (Mut α (Vector a))

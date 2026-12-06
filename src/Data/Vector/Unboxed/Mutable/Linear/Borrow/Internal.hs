@@ -14,6 +14,7 @@ module Data.Vector.Unboxed.Mutable.Linear.Borrow.Internal (
   module Data.Vector.Unboxed.Mutable.Linear.Borrow.Internal,
 ) where
 
+import Control.Exception (evaluate)
 import Control.Functor.Linear qualified as Control
 import Control.Monad.Borrow.Pure.BO
 import Control.Monad.Borrow.Pure.BO.Unsafe
@@ -29,11 +30,11 @@ import Data.Vector.Generic qualified as G
 import Data.Vector.Unboxed qualified as U
 import Data.Vector.Unboxed.Mutable qualified as UM
 import GHC.Exts qualified as GHC
-import GHC.IO (evaluate, unsafePerformIO)
 import GHC.Stack (HasCallStack)
 import GHC.TypeError
 import Generics.Linear (Generic (..), Generic1 (..), V1)
 import Prelude.Linear hiding (head, last, splitAt)
+import System.IO.Unsafe (unsafePerformIO)
 import Unsafe.Linear qualified as Unsafe
 import Prelude qualified as NonLinear
 

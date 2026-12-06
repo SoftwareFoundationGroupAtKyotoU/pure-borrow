@@ -179,7 +179,7 @@ import Control.Syntax.DataFlow qualified as DataFlow
 import Control.Functor.Linear qualified as Control
 @
 
-The examples use qualified do-notation. @DataFlow.do@ is convenient for rebiding pure values, and @Control.do@ is the do-notation for linear functors and monads.
+The examples use qualified do-notation. @DataFlow.do@ is convenient for rebinding pure values, and @Control.do@ is the do-notation for linear functors and monads.
 
 The following example initializes a mutable vector, modifies it coordinate-wise, and then reads one element and the final contents:
 
@@ -381,7 +381,7 @@ Analogously, you can reborrow mutable borrows into sublifetimes using the 'rebor
 'reborrowing' ::
   forall α α' a r.
   'Mut' α a %1 ->
-  (forall β. 'Mut' (β '/\' α) a -> 'BO' (β '/\' α') r) %1 ->
+  (forall β. 'Mut' (β '/\' α) a %1 -> 'BO' (β '/\' α') r) %1 ->
   'BO' α' (r, 'Mut' α a)
 @
 
@@ -462,7 +462,7 @@ For possibly mutable types, you can still 'clone' them out of borrows linearly i
 This includes, for example, a 'Data.Ref.Linear.Ref' or a 'Data.Vector.Mutable.Linear.Borrow.Vector' whose contents are 'Clone' themselves.
 Each piece of the contents is cloned through a 'Share' of it, so the original is only read.
 It also includes linear-base's t'Data.Array.Mutable.Linear.Array', whose elements are GC-owned: its clone is a new array that shares them.
-The fact that the 'clone'd value is only accessible inside 'BO' ensures that we cannot leak mutable states inside @a@ into /unrestricted/ contexts -- otherwise, we can introduce mutable values into unrestricted context via @'move' :: 'Share' α a -> 'Ur' ('Share' α a)@.
+The fact that the 'clone'd value is only accessible inside 'BO' ensures that we cannot leak mutable states inside @a@ into /unrestricted/ contexts -- otherwise, we can introduce mutable values into unrestricted context via @'move' :: 'Share' α a %1 -> 'Ur' ('Share' α a)@.
 
 In performance-sensitive loops, moving a whole structured value can be a sign
 of an avoidable deep copy, particularly for generically derived 'Movable'

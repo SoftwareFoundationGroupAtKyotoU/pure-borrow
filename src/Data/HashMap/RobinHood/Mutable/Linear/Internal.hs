@@ -282,6 +282,9 @@ data InsertPlan k
       {-# UNPACK #-} !DIB
       !(Maybe DIB)
 
+-- Nominal in the key: the plan caches a fingerprint and bucket index for the key's Hashable/Eq instances.
+type role InsertPlan nominal
+
 -- A Generic instance derived for this abstract type would expose the hidden constructor.
 instance
   ( Unsatisfiable
@@ -593,12 +596,10 @@ unswapper :: Swapper v a %1 -> (Ur (Maybe v), a)
 unswapper (Swapper l b) = (Ur b, l)
 
 instance Data.Functor (Swapper v) where
-  {-# SPECIALIZE instance Data.Functor (Swapper v) #-}
   fmap f = \(Swapper l b) -> Swapper (f l) (b :: Maybe v)
   {-# INLINE fmap #-}
 
 instance Control.Functor (Swapper v) where
-  {-# SPECIALIZE instance Control.Functor (Swapper v) #-}
   fmap f = \(Swapper l b) -> Swapper (f l) (b :: Maybe v)
   {-# INLINE fmap #-}
 

@@ -8,7 +8,7 @@ Application code should import only the safe modules (no suffix); the linear-has
 - **No suffix**: the safe public API.
 - **`.Internal`**: the real definitions and `Unsafe*` constructors, hidden from Haddock; some escape hatches, such as `unsafeCastBO`, live only here.
 - **`.Unsafe`**: trusted escape hatches.
-  `Control.Monad.Borrow.Pure.BO.Unsafe` exports `BO (..)`, `Alias (..)`, `unsafeUnalias`, `unsafeMapAlias`, `unsafeCastAlias`, `reviveAlias`, the `After`-discharging helpers (`restoreWithEnd`, `reviveAliasWithEnd#`, `endHere`, `withEndL`), and the conversions between `BO` and `IO`, linear `IO`, and `ST`; `Control.Monad.Borrow.Pure.Lifetime.Token.Unsafe` exports the token patterns, `LinearOnly`/`LinearOnlyWitness`, and `End` with its method.
+  `Control.Monad.Borrow.Unsafe` exports `BO' (..)`, `BO`, `BIO`, `Alias (..)`, `unsafeUnalias`, `unsafeMapAlias`, `unsafeCastAlias`, `reviveAlias`, `unsafeLiftBIO`, `unsafeCastBO`, the `After`-discharging helpers (`restoreWithEnd`, `reviveAliasWithEnd#`, `endHere`, `withEndL`), and the conversions between `BO'` and `IO`, linear `IO`, and `ST` (`unsafeBOToST` is restricted to pure `BO`); `Control.Monad.Borrow.Lifetime.Token.Unsafe` exports the token patterns, `LinearOnly`/`LinearOnlyWitness`, and `End` with its method.
   Import only the names you need, and treat every use as a proof obligation: write down the invariant it relies on and why it holds.
 
 ## An owner type
@@ -28,7 +28,8 @@ A typical mutable container:
 
 ## Operations on borrows
 
-- Take `Borrow bk α X` (read-only operations, for both `Mut` and `Share`) or `Mut α X` (mutations), and run in `BO β` with an `(α >= β)` constraint, returning the borrow alongside the result.
+- Take `Borrow bk α X` (read-only operations, for both `Mut` and `Share`) or `Mut α X` (mutations), and run in `BO' w β` with an `(α >= β)` constraint (keeping `w` last in `forall` binder lists), returning the borrow alongside the result.
+  Only restrict to pure `BO` when the operation relies on purity (for example an `ST` adapter like `modifyBoxedVector`).
 - Perform effects with `unsafeSystemIOToBO` (or the ST/linear-IO conversions), so that the `BO` state token orders them.
   A pure read through a borrow bypasses the token: GHC may serve it from an earlier evaluation, and nothing stops a captured `Share` from being read after its lifetime has ended, so make every read of state that can change a `BO` action.
 - A mutating operation on an element-owning container must hand back what it displaced (`set` returns the old element), because linear elements cannot be dropped.

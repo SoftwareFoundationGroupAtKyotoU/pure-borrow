@@ -15,17 +15,17 @@ module Data.Ref.Linear.Internal (
 ) where
 
 import Control.Functor.Linear qualified as Control
-import Control.Monad.Borrow.Pure.Affine
-import Control.Monad.Borrow.Pure.Affine.Unsafe (unsafeAff)
-import Control.Monad.Borrow.Pure.BO
-import Control.Monad.Borrow.Pure.BO.Unsafe (Alias (..), unsafeSystemIOToBO)
-import Control.Monad.Borrow.Pure.Clone
-import Control.Monad.Borrow.Pure.Copyable
-import Control.Monad.Borrow.Pure.Lifetime.Token.Internal (
+import Control.Monad.Borrow.Affine
+import Control.Monad.Borrow.Affine.Unsafe (unsafeAff)
+import Control.Monad.Borrow.BO
+import Control.Monad.Borrow.Clone
+import Control.Monad.Borrow.Copyable
+import Control.Monad.Borrow.Lifetime.Token.Internal (
   LinearOnly (..),
   LinearOnlyWitness (..),
  )
-import Control.Monad.Borrow.Pure.Utils (evaluateStored)
+import Control.Monad.Borrow.Unsafe (Alias (..), unsafeSystemIOToBO)
+import Control.Monad.Borrow.Utils (evaluateStored)
 import Data.Ref.Linear.Unlifted.Internal
 import GHC.TypeError
 import Prelude.Linear (Consumable (..), Dupable (..))
@@ -43,7 +43,7 @@ type role Ref nominal
 The value is evaluated to weak head normal form as the reference itself is evaluated, which borrowing it does.
 A placeholder such as @undefined@ therefore raises then, even if nothing reads it, and an expensive value is computed by the thread that evaluates the reference, usually the parent before a 'Control.Monad.Borrow.Pure.parBO' forks, rather than by the branch that reads it.
 To keep an expensive GC-owned value lazy, store it in a lazy box, such as t'Prelude.Linear.Ur'.
-A lazy field inside the value stays unevaluated; see [Contents that are not evaluated yet]("Control.Monad.Borrow.Pure.Clone#lazy").
+A lazy field inside the value stays unevaluated; see [Contents that are not evaluated yet]("Control.Monad.Borrow.Clone#lazy").
 -}
 new :: a %1 -> Linearly %1 -> Ref a
 {-# INLINE new #-}
@@ -60,7 +60,7 @@ instance (Consumable a) => Consumable (Ref a) where
 instance (PL.Dupable a) => PL.Dupable (Ref a) where
   -- The original reference is read and written back through the opaque primitives, so the reference handed back is a new expression rather than the one that was read.
   -- Returning the reference that was read let a later pure read of it be merged with the read made here, serving the contents from before any write in between:
-  -- see Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Pure.BO.Internal".
+  -- see Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Internal".
   dup2 (Ref v) = case withLinearly# v of
     (# l, v #) -> case unsafeReadRef# v of
       (# a, v #) -> case dup2 a of
@@ -94,7 +94,7 @@ unsafeReadRef (Ref v) = case unsafeReadRef# v of
 
 {- | Replace the contents, which is unsafe, because the ownership of the previous contents is dropped.
 
-The new contents are evaluated to weak head normal form as the write runs, as 'new' evaluates what it stores; see [Contents that are not evaluated yet]("Control.Monad.Borrow.Pure.Clone#lazy").
+The new contents are evaluated to weak head normal form as the write runs, as 'new' evaluates what it stores; see [Contents that are not evaluated yet]("Control.Monad.Borrow.Clone#lazy").
 -}
 unsafeWriteRef :: Ref a %1 -> a %1 -> Ref a
 {-# INLINE unsafeWriteRef #-}
@@ -106,18 +106,18 @@ This is unsafe in the same way as 'unsafeReadRef': the ownership of the contents
 The caller must either treat the value as a borrow of the contents, of the kind and lifetime of the borrow through which it reached the reference, and keep threading that borrow, or take the contents over and write a replacement back with 'unsafeWriteRefBO' before anything else can read the reference, as the read-modify-writes of "Data.Ref.Linear.Borrow" and the growable vectors' header updates do.
 Unlike 'unsafeReadRef', it cannot be shared, floated or evaluated out of order, because it consumes and returns the state token.
 -}
-unsafeReadRefBO :: Ref a -> BO α a
+unsafeReadRefBO :: forall a α w. Ref a -> BO' w α a
 {-# INLINE unsafeReadRefBO #-}
 unsafeReadRefBO (Ref v) = unsafeSystemIOToBO (unsafeReadRefIO# v)
 
-{- | Replace the contents inside 'BO', ordered by the state token after every earlier effect of the computation.
+{- | Replace the contents inside 'BO\'', ordered by the state token after every earlier effect of the computation.
 
 This is unsafe in the same way as 'unsafeWriteRef': the ownership of the previous contents is dropped, so the caller must already have taken it over, as a read-modify-write does.
 The new contents are evaluated to weak head normal form before they are stored, inside the same run but not necessarily at this point of it, so an exception they raise is not ordered with the run's other effects.
 -}
-unsafeWriteRefBO :: Ref a -> a %1 -> BO α ()
+unsafeWriteRefBO :: forall a α w. Ref a -> a %1 -> BO' w α ()
 {-# INLINE unsafeWriteRefBO #-}
--- See Note [Demand stays inside a BO run] in "Control.Monad.Borrow.Pure.BO.Internal".
+-- See Note [Demand stays inside a BO run] in "Control.Monad.Borrow.Internal".
 unsafeWriteRefBO (Ref v) = Unsafe.toLinear \a -> unsafeSystemIOToBO (evaluateStored a NonLinear.>>= unsafeWriteRefIO# v)
 
 instance
@@ -128,7 +128,7 @@ instance
 
 {- | The contents are cloned through a shared borrow of them, with their own 'Clone', into a fresh reference.
 
-The original is only read, so any number of 'Control.Monad.Borrow.Pure.parBO' branches may clone the same reference at once, unless the contents hold, in a lazy field, a call that is not evaluated yet and updates memory in place, such as linear-base's @Data.Array.Mutable.Linear.map@: see [Contents that are not evaluated yet]("Control.Monad.Borrow.Pure.Clone#lazy").
+The original is only read, so any number of 'Control.Monad.Borrow.Pure.parBO' branches may clone the same reference at once, unless the contents hold, in a lazy field, a call that is not evaluated yet and updates memory in place, such as linear-base's @Data.Array.Mutable.Linear.map@: see [Contents that are not evaluated yet]("Control.Monad.Borrow.Clone#lazy").
 'new' evaluates the contents themselves.
 -}
 instance (Clone a) => Clone (Ref a) where

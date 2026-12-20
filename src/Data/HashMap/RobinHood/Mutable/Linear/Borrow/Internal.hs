@@ -16,11 +16,11 @@ module Data.HashMap.RobinHood.Mutable.Linear.Borrow.Internal (
 ) where
 
 import Control.Functor.Linear qualified as Control
-import Control.Monad.Borrow.Pure.BO
-import Control.Monad.Borrow.Pure.BO.Unsafe
-import Control.Monad.Borrow.Pure.Clone
-import Control.Monad.Borrow.Pure.Copyable
-import Control.Monad.Borrow.Pure.Utils (coerceLin, unsafeLeak)
+import Control.Monad.Borrow.BO
+import Control.Monad.Borrow.Clone
+import Control.Monad.Borrow.Copyable
+import Control.Monad.Borrow.Unsafe
+import Control.Monad.Borrow.Utils (coerceLin, unsafeLeak)
 import Data.HashMap.RobinHood.Mutable.Linear.Internal qualified as Raw
 import Data.Ref.Linear (Ref)
 import Data.Ref.Linear.Internal qualified as Ref
@@ -155,15 +155,16 @@ would keep serving the old array. Every mutating operation goes through
 The query must not replace the table's backing array.
 -}
 askRaw ::
+  forall k v a bk α w.
   (Raw.HashMap k v %1 -> (a, Raw.HashMap k v)) %1 ->
   Borrow bk α (HashMap k v) %1 ->
-  BO α (a, Borrow bk α (HashMap k v))
+  BO' w α (a, Borrow bk α (HashMap k v))
 {-# INLINE askRaw #-}
 -- See Note [Reading through a borrow leaks an alias].
 askRaw = Unsafe.toLinear2 \f borrow ->
   case borrow of
     UnsafeAlias (HashMap ref) -> Control.do
-      -- Read inside 'BO', and run the query in the continuation, so both are
+      -- Read inside 'BO'', and run the query in the continuation, so both are
       -- ordered after every earlier effect: see Note [Growable header reads]
       -- in "Data.Vector.Mutable.Growable.Linear.Borrow.Internal".
       raw <- Ref.unsafeReadRefBO ref
@@ -175,9 +176,10 @@ askRaw = Unsafe.toLinear2 \f borrow ->
 The query must not replace the table's backing array.
 -}
 askRawUr ::
+  forall k v a bk α w.
   (Raw.HashMap k v %1 -> Ur a) %1 ->
   Borrow bk α (HashMap k v) %1 ->
-  BO α (Ur a, Borrow bk α (HashMap k v))
+  BO' w α (Ur a, Borrow bk α (HashMap k v))
 {-# INLINE askRawUr #-}
 -- See Note [Reading through a borrow leaks an alias].
 askRawUr = Unsafe.toLinear2 \f borrow ->

@@ -20,7 +20,7 @@ module Control.Monad.Borrow.Pure.Clone.TypingCases (
 
 import Control.Functor.Linear qualified as Control
 import Control.Monad.Borrow.Pure
-import Control.Monad.Borrow.Pure.BO.Unsafe (Alias (UnsafeAlias))
+import Control.Monad.Borrow.Unsafe (Alias (UnsafeAlias))
 import Data.Array.Mutable.Linear qualified as LA
 import Data.HashMap.Mutable.Linear qualified as LH
 import Data.Ref.Linear qualified as Ref

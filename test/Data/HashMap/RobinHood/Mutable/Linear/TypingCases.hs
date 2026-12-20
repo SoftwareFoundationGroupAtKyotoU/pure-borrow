@@ -6,7 +6,7 @@ module Data.HashMap.RobinHood.Mutable.Linear.TypingCases (
   module Data.HashMap.RobinHood.Mutable.Linear.TypingCases,
 ) where
 
-import Control.Monad.Borrow.Pure.BO (upcast)
+import Control.Monad.Borrow.BO (upcast)
 import Data.Coerce (coerce)
 import Data.HashMap.RobinHood.Mutable.Linear qualified as HM
 import Data.HashMap.RobinHood.Mutable.Linear.Borrow.Unsafe qualified as HMB

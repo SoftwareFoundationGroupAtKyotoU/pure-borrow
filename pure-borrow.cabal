@@ -114,23 +114,25 @@ library
     Control.Concurrent.DivideConquer.Linear
     Control.Concurrent.DivideConquer.Linear.Internal
     Control.Concurrent.Queue.ChaseLev
+    Control.Monad.Borrow
+    Control.Monad.Borrow.Affine
+    Control.Monad.Borrow.Affine.Internal
+    Control.Monad.Borrow.Affine.Unsafe
+    Control.Monad.Borrow.BO
+    Control.Monad.Borrow.Clone
+    Control.Monad.Borrow.Copyable
+    Control.Monad.Borrow.Experimental.Borrows
+    Control.Monad.Borrow.Experimental.Loop
+    Control.Monad.Borrow.Experimental.Reborrowable
+    Control.Monad.Borrow.IO
+    Control.Monad.Borrow.Internal
+    Control.Monad.Borrow.Lifetime
+    Control.Monad.Borrow.Lifetime.Internal
+    Control.Monad.Borrow.Lifetime.Token
+    Control.Monad.Borrow.Lifetime.Token.Internal
+    Control.Monad.Borrow.Lifetime.Token.Unsafe
     Control.Monad.Borrow.Pure
-    Control.Monad.Borrow.Pure.Affine
-    Control.Monad.Borrow.Pure.Affine.Internal
-    Control.Monad.Borrow.Pure.Affine.Unsafe
-    Control.Monad.Borrow.Pure.BO
-    Control.Monad.Borrow.Pure.BO.Internal
-    Control.Monad.Borrow.Pure.BO.Unsafe
-    Control.Monad.Borrow.Pure.Clone
-    Control.Monad.Borrow.Pure.Copyable
-    Control.Monad.Borrow.Pure.Experimental.Borrows
-    Control.Monad.Borrow.Pure.Experimental.Loop
-    Control.Monad.Borrow.Pure.Experimental.Reborrowable
-    Control.Monad.Borrow.Pure.Lifetime
-    Control.Monad.Borrow.Pure.Lifetime.Internal
-    Control.Monad.Borrow.Pure.Lifetime.Token
-    Control.Monad.Borrow.Pure.Lifetime.Token.Internal
-    Control.Monad.Borrow.Pure.Lifetime.Token.Unsafe
+    Control.Monad.Borrow.Unsafe
     Control.Syntax.DataFlow
     Data.Coerce.Directed
     Data.Coerce.Directed.Internal
@@ -170,7 +172,7 @@ library
     Control.Concurrent.DivideConquer.Utils.OnceChan.Linear.Unlifted
     Control.Concurrent.DivideConquer.Utils.QueuePool
     Control.Concurrent.DivideConquer.Utils.Semaphore
-    Control.Monad.Borrow.Pure.Utils
+    Control.Monad.Borrow.Utils
     Data.Record.Linear.Borrow.Experimental.Utils
 
 test-suite pure-borrow-test
@@ -183,6 +185,9 @@ test-suite pure-borrow-test
   other-modules:
     Control.Concurrent.DivideConquer.LinearSpec
     Control.Concurrent.Queue.ChaseLevSpec
+    Control.Monad.Borrow.IO.ForgedImpureSpec
+    Control.Monad.Borrow.IO.TypingCases
+    Control.Monad.Borrow.IOSpec
     Control.Monad.Borrow.Pure.BO.SplitSpec
     Control.Monad.Borrow.Pure.BO.TypingCases
     Control.Monad.Borrow.Pure.BOSpec
@@ -322,6 +327,8 @@ test-suite pure-borrow-no-state-hack
   main-is: Main.hs
   -- cabal-gild: discover test-no-state-hack --exclude=test-no-state-hack/Main.hs
   other-modules:
+    PureBorrow.NoStateHack.BioOrdering
+    PureBorrow.NoStateHack.BioOrderingSpec
     PureBorrow.NoStateHack.ClosedRun
     PureBorrow.NoStateHack.ClosedRunSpec
     PureBorrow.NoStateHack.ForcedLinearly

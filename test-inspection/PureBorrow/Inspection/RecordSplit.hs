@@ -24,8 +24,8 @@ module PureBorrow.Inspection.RecordSplit (
   firstClassLabel,
 ) where
 
-import Control.Monad.Borrow.Pure.BO (Mut)
-import Control.Monad.Borrow.Pure.BO.Unsafe (Alias (UnsafeAlias), unsafeMapAlias)
+import Control.Monad.Borrow.BO (Mut)
+import Control.Monad.Borrow.Unsafe (Alias (UnsafeAlias), unsafeMapAlias)
 import Data.Record.Linear.Borrow.Experimental.PatternMatch qualified as PM
 import Data.Record.Linear.Borrow.Experimental.Split qualified as Split
 import GHC.Records (getField)

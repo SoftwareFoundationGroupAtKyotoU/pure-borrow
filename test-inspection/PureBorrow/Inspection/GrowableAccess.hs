@@ -21,7 +21,7 @@ module PureBorrow.Inspection.GrowableAccess (
   genericPush,
 ) where
 
-import Control.Monad.Borrow.Pure.BO (BO, Mut, Share)
+import Control.Monad.Borrow.BO (BO, Mut, Share)
 import Data.Ref.Linear.Internal qualified as Ref
 import Data.Ref.Linear.Unlifted.Internal (freeRef#, unsafeReadRef#, unsafeReadRefIO#, unsafeWriteRef#, unsafeWriteRefIO#)
 import Data.Vector.Generic.Mutable.Growable.Linear.Borrow.Unrestricted qualified as GenericGrowable

@@ -13,13 +13,16 @@
 
 {- |
 This module is meant to be the prelude module of /Pure Borrow/, a Rust-style borrow realization in Linear Haskell.
-This module provides only the basic pieces of the API, and you may want to import other modules, e.g. "Control.Monad.Borrow.Pure.BO", "Data.Ref.Linear.Borrow", or "Data.Vector.Mutable.Linear.Borrow", for more utilities.
+This module provides only the basic pieces of the API, and you may want to import other modules, e.g. "Control.Monad.Borrow.BO", "Data.Ref.Linear.Borrow", or "Data.Vector.Mutable.Linear.Borrow", for more utilities.
 -}
 module Control.Monad.Borrow.Pure (
   -- $header
 
   -- * Core 'BO' monad
-  BO (),
+  BO,
+  BO',
+  Pure,
+  Forkable,
   runBO,
   runBOLend,
   runBO_,
@@ -128,13 +131,11 @@ module Control.Monad.Borrow.Pure (
   Ur (..),
 ) where
 
-import Control.Monad.Borrow.Pure.BO
-import Control.Monad.Borrow.Pure.Clone
-import Control.Monad.Borrow.Pure.Copyable
-import Control.Optics.Linear (Traversal, traverseOf)
+import Control.Monad.Borrow (forConcurrentlyOf, mapConcurrentlyOf)
+import Control.Monad.Borrow.BO
+import Control.Monad.Borrow.Clone
+import Control.Monad.Borrow.Copyable
 import Data.Unrestricted.Linear (Consumable (..), Dupable (..), Movable (..), Ur (..), dup, dup3)
-import Prelude.Linear ((.))
-import Prelude.Linear qualified as PL
 
 {- $setup
 >>> :set -XBlockArguments -XLinearTypes -XNoImplicitPrelude -XImpredicativeTypes -XQualifiedDo
@@ -385,7 +386,7 @@ Analogously, you can reborrow mutable borrows into sublifetimes using the 'rebor
   'BO' α' (r, 'Mut' α a)
 @
 
-There is an experimental interface abstracting the reborrowable borrows in "Control.Monad.Borrow.Pure.Experimental.Reborrowable".
+There is an experimental interface abstracting the reborrowable borrows in "Control.Monad.Borrow.Experimental.Reborrowable".
 
 == Borrow polymorphism
 
@@ -400,7 +401,7 @@ type 'Lend' α a = 'Alias' ('Lend α) a
 
 Hence, if you see @'Borrow' bk α a@ in a function, it can be either 'Mut' or 'Share'. If you see @'Alias' ak a@, it may also be a 'Lend'.
 
-"Control.Monad.Borrow.Pure.Experimental.Borrows" provides an experimental API for treating a bundle of multiple borrows in the same lifetime at once.
+"Control.Monad.Borrow.Experimental.Borrows" provides an experimental API for treating a bundle of multiple borrows in the same lifetime at once.
 
 == Which combinator should I use?
 
@@ -486,26 +487,3 @@ So is a nonlinear field whose type does not mention the parameter, but the macro
 
 We also provide experimental splitting on record types in "Data.Record.Linear.Borrow.Experimental.PatternMatch" and "Data.Record.Linear.Borrow.Experimental.Split".
 -}
-
-{- | Run a computation on every element that a traversal visits, in parallel, through 'Par'.
-
-An exception from the computation of any element is rethrown unchanged, but unlike @mapConcurrently@ from @async@, the computations of the other elements are not all stopped.
-The traversal pairs the computations as it combines them, through one 'parBO' for each pair.
-A failure stops the computation it is paired with, then the one that its pair is paired with, and so on outwards, but never what a stopped computation started with a nested 'parBO'.
-For a list, whose tail is nested to the right, a failure of the last element thus stops every other element, while a failure of the first stops only the computation of the tail, whose elements then run to completion.
-See 'parBO' for when the exception arrives.
--}
-mapConcurrentlyOf ::
-  Traversal s t a b ->
-  (a %1 -> BO α b) ->
-  s %1 ->
-  BO α t
-mapConcurrentlyOf l f = runPar . traverseOf l (Par . f)
-
--- | 'mapConcurrentlyOf' with its arguments flipped.
-forConcurrentlyOf ::
-  Traversal s t a b ->
-  s %1 ->
-  (a %1 -> BO α b) ->
-  BO α t
-forConcurrentlyOf l = PL.flip (mapConcurrentlyOf l)

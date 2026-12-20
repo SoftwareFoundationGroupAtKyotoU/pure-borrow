@@ -19,7 +19,7 @@ import Control.Concurrent.DivideConquer.Linear (
  )
 import Control.Exception (evaluate)
 import Control.Functor.Linear qualified as Control
-import Control.Monad.Borrow.Pure.BO
+import Control.Monad.Borrow.BO
 import Control.Syntax.DataFlow qualified as DataFlow
 import Data.Complex (Complex (..))
 import Data.Proxy (Proxy (..))
@@ -43,6 +43,7 @@ data Mode = NaiveDC | Worksteal Int | Sequential
   DivideConquer
     FftCoe
     α
+    w
     Pair
     (VL.Vector V.Vector (Complex Double))
     ()
@@ -54,7 +55,7 @@ data Mode = NaiveDC | Worksteal Int | Sequential
   Int ->
   Complex Double ->
   Mut α (VL.Vector V.Vector (Complex Double)) %1 ->
-  BO α ()
+  BO' w α ()
   #-}
 
 data BenchOpts = BenchOpts {numThreads :: !Int, sampleSize :: !Int}

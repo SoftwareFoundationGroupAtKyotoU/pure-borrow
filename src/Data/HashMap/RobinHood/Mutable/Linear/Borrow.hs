@@ -87,11 +87,12 @@ fromList dic l =
 It raises an error on [too many colliding keys]("Data.HashMap.RobinHood.Mutable.Linear.Borrow#collisions").
 -}
 insert ::
+  forall k v α w.
   (Hashable k) =>
   k ->
   v ->
   Mut α (HashMap k v) %1 ->
-  BO α (Ur (Maybe v), Mut α (HashMap k v))
+  BO' w α (Ur (Maybe v), Mut α (HashMap k v))
 {-# INLINE insert #-}
 insert key !v !dic = Control.do
   (Ur mval, dic) <-
@@ -102,10 +103,11 @@ insert key !v !dic = Control.do
 
 -- | \(O(1)\) amortized. Remove a key, returning the value it held.
 delete ::
+  forall k v α w.
   (Hashable k) =>
   k ->
   Mut α (HashMap k v) %1 ->
-  BO α (Ur (Maybe v), Mut α (HashMap k v))
+  BO' w α (Ur (Maybe v), Mut α (HashMap k v))
 {-# INLINE delete #-}
 delete key dic = Control.do
   (Ur mval, dic) <-
@@ -119,27 +121,29 @@ delete key dic = Control.do
 It raises an error on [too many colliding keys]("Data.HashMap.RobinHood.Mutable.Linear.Borrow#collisions").
 -}
 alter ::
+  forall k v α w.
   (Hashable k) =>
   (Maybe v -> Maybe v) ->
   k ->
   Mut α (HashMap k v) %1 ->
-  BO α (Mut α (HashMap k v))
+  BO' w α (Mut α (HashMap k v))
 {-# INLINE alter #-}
 alter f k =
   Control.fmap recoerceBor
     . Ref.modify (Raw.alter f k)
     . coerceBor
 
-{- | \(O(1)\) amortized. 'alter' with the replacement produced in 'BO'.
+{- | \(O(1)\) amortized. 'alter' with the replacement produced in 'BO\''.
 
 It raises an error on [too many colliding keys]("Data.HashMap.RobinHood.Mutable.Linear.Borrow#collisions").
 -}
 alterF ::
+  forall k v α w.
   (Hashable k) =>
-  (Maybe v -> BO α (Ur (Maybe v))) ->
+  (Maybe v -> BO' w α (Ur (Maybe v))) ->
   k ->
   Mut α (HashMap k v) %1 ->
-  BO α (Mut α (HashMap k v))
+  BO' w α (Mut α (HashMap k v))
 {-# INLINE alterF #-}
 alterF f key dic = Control.do
   ((), dic) <-
@@ -161,26 +165,29 @@ that a sequence of queries against a single @'Mut' α@ needs no reborrowing.
 
 -- | \(O(1)\). The number of live entries.
 size ::
+  forall bk α k v w.
   Borrow bk α (HashMap k v) %1 ->
-  BO α (Ur Int, Borrow bk α (HashMap k v))
+  BO' w α (Ur Int, Borrow bk α (HashMap k v))
 {-# INLINE size #-}
 size = askRaw Raw.size
 
 -- | \(O(1)\) amortized. The value stored at a key, if any.
 lookup ::
+  forall k v bk α w.
   (Hashable k) =>
   k ->
   Borrow bk α (HashMap k v) %1 ->
-  BO α (Ur (Maybe v), Borrow bk α (HashMap k v))
+  BO' w α (Ur (Maybe v), Borrow bk α (HashMap k v))
 {-# INLINE lookup #-}
 lookup !key !dic = askRaw (Raw.lookup key) dic
 
 -- | \(O(1)\) amortized. Whether a key is present.
 member ::
+  forall k v bk α w.
   (Hashable k) =>
   k ->
   Borrow bk α (HashMap k v) %1 ->
-  BO α (Ur Bool, Borrow bk α (HashMap k v))
+  BO' w α (Ur Bool, Borrow bk α (HashMap k v))
 {-# INLINE member #-}
 member key = askRaw (Raw.member key)
 
@@ -188,8 +195,9 @@ member key = askRaw (Raw.member key)
 
 -- | \(O(n)\). The table's entries, in unspecified order.
 toList ::
+  forall bk α k v w.
   Borrow bk α (HashMap k v) %1 ->
-  BO α (Ur [(k, v)], Borrow bk α (HashMap k v))
+  BO' w α (Ur [(k, v)], Borrow bk α (HashMap k v))
 {-# INLINE toList #-}
 toList = askRawUr Raw.toList
 
@@ -197,10 +205,10 @@ toList = askRawUr Raw.toList
 
 -- | \(O(1)\). Replace a borrowed table with another, returning the old one.
 swap ::
-  forall k v α.
+  forall k v α w.
   HashMap k v %1 ->
   Mut α (HashMap k v) %1 ->
-  BO α (HashMap k v, Mut α (HashMap k v))
+  BO' w α (HashMap k v, Mut α (HashMap k v))
 {-# INLINE swap #-}
 swap new dic = asksLinearlyM \lin -> Control.do
   Bi.second recoerceBor
@@ -209,17 +217,17 @@ swap new dic = asksLinearlyM \lin -> Control.do
       (coerceBor dic)
 
 -- | \(O(1)\). Take every entry out of a borrowed table, leaving it empty.
-take :: forall k v α. Mut α (HashMap k v) %1 -> BO α (HashMap k v, Mut α (HashMap k v))
+take :: forall k v α w. Mut α (HashMap k v) %1 -> BO' w α (HashMap k v, Mut α (HashMap k v))
 take dic = Control.do
   Bi.second recoerceBor Control.<$> Ref.update go (coerceBor dic)
   where
-    go :: Raw.HashMap k v %1 -> BO α (HashMap k v, Raw.HashMap k v)
+    go :: Raw.HashMap k v %1 -> BO' w α (HashMap k v, Raw.HashMap k v)
     go s = asksLinearlyM \lin ->
       dup lin & \(refLinear, tableLinear) ->
         Control.pure (HashMap $! Ref.new s refLinear, Raw.new 16 tableLinear)
 
 -- | \(O(1)\). A borrow-discarding variant of 'take'.
-take_ :: forall k v α. Mut α (HashMap k v) %1 -> BO α (HashMap k v)
+take_ :: forall k v α w. Mut α (HashMap k v) %1 -> BO' w α (HashMap k v)
 {-# INLINE take_ #-}
 take_ dic = Control.fmap (uncurry $ flip lseq) $ take dic
 
@@ -240,7 +248,7 @@ union (HashMap ref1) (HashMap ref2) = DataFlow.do
 A key present in both takes the inserted table's value, as with 'insert'.
 It raises an error on [too many colliding keys]("Data.HashMap.RobinHood.Mutable.Linear.Borrow#collisions").
 -}
-extend :: (Hashable k) => HashMap k v %1 -> Mut α (HashMap k v) %1 -> BO α (Mut α (HashMap k v))
+extend :: forall k v α w. (Hashable k) => HashMap k v %1 -> Mut α (HashMap k v) %1 -> BO' w α (Mut α (HashMap k v))
 {-# INLINE extend #-}
 extend donor dic = Control.do
   let %1 !donor' = Ref.free (inner donor)

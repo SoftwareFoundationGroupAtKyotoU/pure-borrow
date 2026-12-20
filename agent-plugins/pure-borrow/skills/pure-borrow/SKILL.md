@@ -1,8 +1,8 @@
 ---
 name: pure-borrow
 description: >-
-  Write, review, and debug Haskell code using the pure-borrow library, which brings Rust-style borrowing to Linear Haskell: the BO monad, lifetimes, Mut/Share/Lend borrows, Linearly tokens, reborrowing and sharing scopes, pure parallelism with parBO, Copyable/Clone, and borrow-aware vectors, references and hash maps.
-  Use it when a package depends on pure-borrow, when code imports Control.Monad.Borrow.Pure, Control.Syntax.DataFlow, Control.Concurrent.DivideConquer.Linear, Data.Ref.Linear or a Data.*.Linear.Borrow module, or when it mentions BO, runBO, borrowM, reclaim, pureAfter, reborrowing, sharing, Mut α, Share α or Lend α.
+  Write, review, and debug Haskell code using the pure-borrow library, which brings Rust-style borrowing to Linear Haskell: the world-polymorphic BO' monad (pure BO and effectful BIO), lifetimes, Mut/Share/Lend borrows, Linearly tokens, reborrowing and sharing scopes, safe parallelism with parBO, Copyable/Clone, and borrow-aware vectors, references and hash maps.
+  Use it when a package depends on pure-borrow, when code imports Control.Monad.Borrow, Control.Monad.Borrow.Pure, Control.Monad.Borrow.IO, Control.Syntax.DataFlow, Control.Concurrent.DivideConquer.Linear, Data.Ref.Linear or a Data.*.Linear.Borrow module, or when it mentions BO, BO', BIO, runBO, runBIO, withBIO, borrowM, reclaim, pureAfter, reborrowing, sharing, Mut α, Share α or Lend α.
   Always load the linear-haskell skill too.
 license: BSD-3-Clause
 compatibility: >-
@@ -61,7 +61,7 @@ Two more ingredients:
   Every allocator takes one (`VL.fromList :: [a] %1 -> Linearly %1 -> VL.Vector a`), which is why a freshly allocated resource is always linearly owned.
   Inside `BO`, get one with `askLinearly`/`asksLinearly`, or recover one from a value that can only exist linearly (`LinearOnly`) with `withLinearly`.
   It stands in for the linear constraint `Linearly %1 =>` proposed for GHC.
-- **`BO α`** is the monad of computations performed *during* lifetime `α`: morally a linear `ST` whose state token is indexed by a lifetime.
+- **`BO' w α`** is the monad of computations performed *during* lifetime `α` in a nominal world `w`: `BO α = BO' Pure α` is pure borrowing (morally a linear `ST` whose state token is indexed by a lifetime), and `BIO α = BO' RealWorld α` sequences borrowing with `IO` effects (via `Control.Monad.Borrow.IO`).
   It is a control monad, so use `Control.do`.
 
 ## Module setup
@@ -82,7 +82,7 @@ import Prelude.Linear
 ```
 
 The examples assume `default-language: GHC2021`; under Haskell2010 also enable `ImportQualifiedPost`.
-`Control.Monad.Borrow.Pure` is the prelude of the library (its Haddock is the tutorial); `Control.Monad.Borrow.Pure.BO` adds the lower-level combinators.
+`Control.Monad.Borrow.Pure` is the pure prelude of the library (its Haddock is the tutorial); `Control.Monad.Borrow` is the world-polymorphic prelude, `Control.Monad.Borrow.IO` provides `BIO`, `runBIO`, `withBIO`, `liftBO`, and `MonadIO`, and `Control.Monad.Borrow.BO` adds the lower-level combinators.
 Import container modules qualified.
 Use `Control.do` for `BO`, and `DataFlow.do` (from `Control.Syntax.DataFlow`) for pure code that threads linear values, such as `Linearly` tokens: its `<-` is plain reverse application and never recursive, so rebinding the same name is safe where a `let` would loop.
 Name lifetime variables `α`, `β`, `γ` as the library does.
@@ -101,7 +101,8 @@ basic = linearly \lin -> runBO lin Control.do
 -- basic == (3, [3, 1, 7])
 ```
 
-- `runBO :: Linearly %1 -> (forall α. BO α (After α a)) %1 -> a` runs a fresh lifetime and then the `After α` post-processing; `runBO_` returns the direct result, and `runBOLend` reclaims a returned `Lend`.
+- `runBO :: Linearly %1 -> (forall α. BO α (After α a)) %1 -> a` runs a fresh pure lifetime and then the `After α` post-processing; `runBO_` returns the direct result, and `runBOLend` reclaims a returned `Lend`.
+- For `IO` effects alongside borrowing, import `Control.Monad.Borrow.IO` and run `BIO` with `runBIO :: (forall α. BIO α (After α a)) %1 -> L.IO a`, `runBIO_`, `runBIOLend`, or `withBIO :: (forall α. BIO α (After α (Ur a))) -> IO a`; lift pure actions with `liftBO :: Forkable w => BO α a %1 -> BO' w α a` and ordinary `IO` with `liftSystemIOU`.
 - `After α a` is a finaliser evaluated once `α` has ended; `pureAfter` builds one, and inside it `reclaim :: End α => Lend α a %1 -> a` is available.
 - Inside `pureAfter`, reclaim lenders and work with owned values.
   A borrow of the ended lifetime cannot leave through the block: `After α (Share α a)` is a valid type, but the function that delimits `α`, such as `runBO`, rejects a result that mentions `α`.
@@ -147,14 +148,14 @@ twoVectors = linearly \lin -> runBO lin Control.do
 
 ## Writing reusable functions
 
-Take the borrow at one lifetime and run in any sublifetime of it, as the container operations do, so the helper works both in the ambient lifetime and inside scopes:
+Take the borrow at one lifetime and run in any sublifetime of it, polymorphic in the world `w` as the container operations are, so the helper works in both pure `BO` and effectful `BIO`, both in the ambient lifetime and inside scopes:
 
 ```haskell
-addEach :: (α >= β) => Int -> Mut α (VL.Vector Int) %1 -> BO β (Mut α (VL.Vector Int))
+addEach :: (α >= β) => Int -> Mut α (VL.Vector Int) %1 -> BO' w β (Mut α (VL.Vector Int))
 addEach k v = case VL.size v of
   (Ur n, v) -> go 0 n v
   where
-    go :: (α >= β) => Int -> Int -> Mut α (VL.Vector Int) %1 -> BO β (Mut α (VL.Vector Int))
+    go :: (α >= β) => Int -> Int -> Mut α (VL.Vector Int) %1 -> BO' w β (Mut α (VL.Vector Int))
     go i n v
       | i >= n = Control.pure v   -- guards over unrestricted Ints are fine
       | otherwise = Control.do
@@ -169,23 +170,25 @@ addAll k v = modifyLinearOnlyBO_ v \mv -> consume Control.<$> addEach k mv
 
 | Goal | Use |
 | --- | --- |
-| Borrow an owned linear value inside `BO` | `borrowM :: a %1 -> BO α (Mut α a, Lend α a)` |
-| Allocate and borrow at once | `borrowLinearlyM :: (Linearly %1 -> a) %1 -> BO α (Mut α a, Lend α a)` |
-| Borrow outside `BO`, at a lifetime chosen by the caller | `borrow :: a %1 -> Linearly %1 -> (Mut α a, Lend α a)` (from `Control.Monad.Borrow.Pure.BO`) |
+| Borrow an owned linear value inside `BO'` | `borrowM :: a %1 -> BO' w α (Mut α a, Lend α a)` |
+| Allocate and borrow at once | `borrowLinearlyM :: (Linearly %1 -> a) %1 -> BO' w α (Mut α a, Lend α a)` |
+| Borrow outside `BO'`, at a lifetime chosen by the caller | `borrow :: a %1 -> Linearly %1 -> (Mut α a, Lend α a)` (from `Control.Monad.Borrow.BO`) |
+| Lift a pure `BO` action into `BIO` or any `Forkable` world `w` | `liftBO :: Forkable w => BO α a %1 -> BO' w α a` (from `Control.Monad.Borrow.IO`) |
+| Run `IO` inside `BIO` | `liftSystemIOU :: IO a -> BIO α (Ur a)` (from `Control.Monad.Borrow.IO`) |
 | Stop mutating and read freely for the rest of `α` | `share :: Borrow bk α a %1 -> Ur (Share α a)` |
 | Read temporarily, then mutate again | `sharing`, `sharing_`, `sharing'`, or infix `(<$~)`, `(<$=)` |
 | Mutate through a shorter-lived borrow (e.g. to split it), then get the original back | `reborrowing`, `reborrowing_`, `reborrowing'`, or infix `(<%~)`, `(<%=)` |
 | Get the owned value back after the lifetime | `reclaim` inside `pureAfter`/`After`, or `reclaim'` |
 | Copy a plain value out of a borrow | `copy`, `copyMut`, container-specific `copyAt`/`copyAtMut` |
-| Duplicate a mutable value | `clone :: Clone a => Share α a %1 -> BO α a` |
+| Duplicate a mutable value | `clone :: Clone a => Share α a %1 -> BO' w α a` |
 | Split a borrow of a structure into borrows of its parts | `splitPair`, `splitEither`, `split` (`DistributesAlias`), `VL.splitAt` |
-| Run two computations in parallel | `parBO :: BO α a %1 -> BO α b %1 -> BO α (a, b)`, `Par`, `mapConcurrentlyOf` |
+| Run two computations in parallel | `parBO :: Forkable w => BO' w α a %1 -> BO' w α b %1 -> BO' w α (a, b)`, `Par`, `mapConcurrentlyOf` |
 
 The scope combinators take a rank-2 continuation over a fresh sublifetime `β`:
 
 ```haskell
-reborrowing :: Mut α a %1 -> (forall β. Mut (β /\ α) a %1 -> BO (β /\ α') r) %1 -> BO α' (r, Mut α a)
-sharing     :: Mut α a %1 -> (forall β. Share (β /\ α) a -> BO (β /\ α') r) %1 -> BO α' (r, Mut α a)
+reborrowing :: Mut α a %1 -> (forall β. Mut (β /\ α) a %1 -> BO' w (β /\ α') r) %1 -> BO' w α' (r, Mut α a)
+sharing     :: Mut α a %1 -> (forall β. Share (β /\ α) a -> BO' w (β /\ α') r) %1 -> BO' w α' (r, Mut α a)
 ```
 
 Read `forall β. … (β /\ α) …` as "for every sublifetime of `α`": the continuation must work whichever sublifetime the combinator picks, so nothing typed with `β` can escape, which is exactly what makes handing back the original `Mut` sound.
@@ -212,11 +215,11 @@ parallel = linearly \lin -> runBO lin Control.do
 -- parallel == (12, [12, 1, 7])
 ```
 
-`parBO` forks real threads (compile with `-threaded`, run with `+RTS -N`), yet the result is deterministic: the two branches can only hold disjoint *mutable* borrows (read-only `Share`s may overlap).
+`parBO` forks real threads (compile with `-threaded`, run with `+RTS -N`) in any `Forkable` world (`Pure` and `RealWorld`); in pure `BO` the result is deterministic because the two branches can only hold disjoint *mutable* borrows (read-only `Share`s may overlap), while in `BIO` lifted `IO` effects may interleave.
 If a branch throws, `parBO` stops its sibling, waits for it to stop, and rethrows the original exception.
-Nested forks and asynchronous exceptions have different cancellation behavior; see the parallelism reference.
+Nested forks, unmasking, and asynchronous exceptions have different cancellation behavior; see the parallelism reference.
 `reborrowing_` returns the whole `Mut` once both halves have been dropped, so there is no need to reunite them by hand.
-For many tasks use the `Par α` applicative (`runPar`, `mapConcurrentlyOf`, `forConcurrentlyOf`); for scalable divide-and-conquer use `Control.Concurrent.DivideConquer.Linear`.
+For many tasks use the `Par w α` applicative (`runPar`, `mapConcurrentlyOf`, `forConcurrentlyOf`); for scalable divide-and-conquer use `Control.Concurrent.DivideConquer.Linear`.
 
 ## Containers
 
@@ -232,7 +235,7 @@ Details are in [references/containers-and-parallelism.md](references/containers-
 | Class | Signature | For |
 | --- | --- | --- |
 | `Copyable a` | `copy :: Borrow bk α a %1 -> a` | Values without mutable state; the copy is pure, complete once in WHNF, and may outlive the borrow |
-| `Clone a` | `clone :: Share α a %1 -> BO α a` | Any value, including mutable ones; the independent duplicate is created inside `BO`, so it stays linear |
+| `Clone a` | `clone :: Share α a %1 -> BO' w α a` | Any value, including mutable ones; the independent duplicate is created inside `BO'`, so it stays linear |
 | `Movable a` | `move :: a %1 -> Ur a` | Moving an **owned** value to the GC heap, e.g. when a container's elements leave linear ownership (`VL.toVector`, `VL.toList`) |
 
 A type containing mutable state **must not** be `Copyable` nor `Movable`, and **must** ban both explicitly with `Unsatisfiable`: a `Share` is `Movable`, so a `copy` taken through a moved `Share` could leak an alias of mutable state into unrestricted code.

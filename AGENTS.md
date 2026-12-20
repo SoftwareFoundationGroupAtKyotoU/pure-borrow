@@ -217,19 +217,19 @@ The public entry point is `Control.Monad.Borrow.Pure`.
 
 ### Module-suffix convention (strict — respect the boundary)
 
-- **No suffix = safe public API.** User/application code should import only these (`Control.Monad.Borrow.Pure`, `Data.Vector.Mutable.Linear.Borrow`, `Data.Ref.Linear.Borrow`, `Control.Concurrent.DivideConquer.Linear`, `…/Lifetime.hs`, `…/Lifetime/Token.hs`, …).
+- **No suffix = safe public API.** User/application code should import only these (`Control.Monad.Borrow`, `Control.Monad.Borrow.Pure`, `Control.Monad.Borrow.IO`, `Control.Monad.Borrow.BO`, `Data.Vector.Mutable.Linear.Borrow`, `Data.Ref.Linear.Borrow`, `Control.Concurrent.DivideConquer.Linear`, `…/Lifetime.hs`, `…/Lifetime/Token.hs`, …).
 - **`.Internal` = real definitions, `{-# OPTIONS_HADDOCK hide #-}`.** Exposed (so other modules can import) but omitted from docs; contains the actual newtypes and the `Unsafe*` constructors.
-- **`.Unsafe` = trusted escape hatches** (`unsafeSystemIOToBO`, `Alias(..)`, `reviveAlias`, `LinearOnly(..)`, …; `unsafeCastBO` lives only in `.Internal`).
+- **`.Unsafe` = trusted escape hatches** (`unsafeSystemIOToBO`, `Alias(..)`, `reviveAlias`, `LinearOnly(..)`, `unsafeCastBO`, `unsafeLiftBIO`, …).
   Every use is a proof obligation that lifetime/linearity invariants hold.
   Only the data-structure and scheduler modules should import these.
 - **`Utils` / `Utils/**` = truly private** (`other-modules`, not exposed).
 - **`Experimental.*`** modules are exposed but unstable (`Borrows`, `Loop`, `Reborrowable`, and `Data.Record.Linear.Borrow.Experimental.*` record-splitting).
 
-### Core: the `BO` monad — `src/Control/Monad/Borrow/Pure/BO/Internal.hs`
+### Core: the `BO'` / `BO` / `BIO` monad — `src/Control/Monad/Borrow/Internal.hs`
 
-`BO α a` is morally a **linear `ST` monad** whose phantom state token is indexed by a *lifetime* `α` (kind `Lifetime`) instead of `ST`'s `s`.
-Run with `runBO`/`runBO_`/`srunBO`, which require a `Linearly` witness.
-Purity of parallelism (`parBO`) is provided by trusted `unsafe*` primitives that fork real IO and `evaluate` into `MVar`s — observationally pure thanks to the phantom-state + linearity discipline.
+`BO' w α a` is morally a **linear `ST` monad** indexed by a nominal *world* `w` (`Pure` for pure `BO`, `RealWorld` for effectful `BIO`, or a custom downstream world) and a *lifetime* `α` (kind `Lifetime`).
+Run pure `BO` with `runBO`/`runBO_`/`runBOLend`, effectful `BIO` with `runBIO`/`runBIO_`/`runBIOLend`/`withBIO`, and ephemeral sublifetimes in any world with `srunBO`/`srunBO_`.
+Purity of parallelism (`parBO`, requiring `Forkable w`) is provided by trusted `unsafe*` primitives that fork real IO and `evaluate` into `MVar`s — observationally pure in `Pure` thanks to the phantom-state + linearity discipline.
 
 Borrow types are all one zero-cost representation, `Alias ak α a`:
 - `Mut α a` — mutable/exclusive borrow (affine + `LinearOnly`).
@@ -237,7 +237,7 @@ Borrow types are all one zero-cost representation, `Alias ak α a`:
 - `Lend α a` — the capability to `reclaim` the original once the lifetime ends.
 - Intro/elim: `borrow`, `share`, `reborrow`, `reclaim`/`reclaim'`, plus `split*` machinery (generic, via `Generics.Linear`) that turns a borrow of a structure into a structure of borrows.
 
-### Lifetimes — `src/Control/Monad/Borrow/Pure/Lifetime/`
+### Lifetimes — `src/Control/Monad/Borrow/Lifetime/`
 
 - `Lifetime/Internal.hs` — the type-level algebra: `Lifetime = Al Nat | (:/\) | Static`, a free bounded lower-semilattice; `/\` is meet.
   The outlives relation `(<=)`/`(>=)` is a layered class hierarchy with explicit GADT witnesses and `INCOHERENT` instances that hand-implement transitivity/associativity of subtyping (no typechecker plugin).

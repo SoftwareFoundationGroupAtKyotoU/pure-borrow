@@ -25,10 +25,10 @@ import Control.DeepSeq (force)
 import Control.Exception (evaluate)
 import Control.Functor.Linear qualified as Control
 import Control.Monad (forM, when)
+import Control.Monad.Borrow.Affine (aff, pop)
+import Control.Monad.Borrow.BO (evaluateBO)
 import Control.Monad.Borrow.Pure
-import Control.Monad.Borrow.Pure.Affine (aff, pop)
-import Control.Monad.Borrow.Pure.BO (evaluateBO)
-import Control.Monad.Borrow.Pure.BO.Unsafe (unsafeSystemIOToBO)
+import Control.Monad.Borrow.Unsafe (unsafeSystemIOToBO)
 import Data.Array.Mutable.Linear (Array)
 import Data.Array.Mutable.Linear qualified as Array
 import Data.HashMap.RobinHood.Mutable.Linear.Borrow qualified as HashMap

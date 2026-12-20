@@ -13,7 +13,7 @@ Every kernel comes in two flavours.
 'realDup' duplicates with the library's 'dup2'.
 'oldDup' is a verbatim copy of the 0.1.0.0 'Dupable (Ref a)': a pure read of the reference that hands the same reference back, standing for any owner-level operation of that shape.
 With it, a free of the reclaimed owner is syntactically the read 'oldDup' made before the scope, so only the barrier inside 'reclaim' keeps the two apart.
-See Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Pure.BO.Internal".
+See Note [Owners handed back by reclaim] in "Control.Monad.Borrow.Internal".
 
 @PureBorrow.NoStateHack.Owners@, in the @pure-borrow-no-state-hack@ test suite, is a copy of this module built with @-fno-state-hack@; keep the two copies identical.
 -}
@@ -24,9 +24,9 @@ module Control.Monad.Borrow.Pure.OrderingSpec.Owners (
 ) where
 
 import Control.Functor.Linear qualified as Control
+import Control.Monad.Borrow.Experimental.Borrows qualified as Borrows
+import Control.Monad.Borrow.Lifetime.Token (EndToken, withEnd)
 import Control.Monad.Borrow.Pure
-import Control.Monad.Borrow.Pure.Experimental.Borrows qualified as Borrows
-import Control.Monad.Borrow.Pure.Lifetime.Token (EndToken, withEnd)
 import Control.Syntax.DataFlow qualified as DataFlow
 import Data.Ref.Linear qualified as Ref
 import Data.Ref.Linear.Borrow qualified as RefB

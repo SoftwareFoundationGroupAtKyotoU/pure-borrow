@@ -18,15 +18,15 @@ module Data.Vector.Generic.Mutable.Growable.Linear.Borrow.Unrestricted.Internal 
 ) where
 
 import Control.Functor.Linear qualified as Control
-import Control.Monad.Borrow.Pure.BO
-import Control.Monad.Borrow.Pure.BO.Internal (unsafeSrunBO_)
-import Control.Monad.Borrow.Pure.BO.Unsafe
-import Control.Monad.Borrow.Pure.Clone
-import Control.Monad.Borrow.Pure.Copyable
-import Control.Monad.Borrow.Pure.Lifetime.Token.Unsafe (
+import Control.Monad.Borrow.BO
+import Control.Monad.Borrow.Clone
+import Control.Monad.Borrow.Copyable
+import Control.Monad.Borrow.Internal (unsafeSrunBO_)
+import Control.Monad.Borrow.Lifetime.Token.Unsafe (
   LinearOnly (..),
   LinearOnlyWitness (..),
  )
+import Control.Monad.Borrow.Unsafe
 import Data.Ref.Linear.Internal qualified as Ref
 import Data.Unrestricted.Linear qualified as Ur
 import Data.Vector.Generic qualified as G
@@ -282,9 +282,10 @@ toList = Ur.lift G.toList . toVector
 the live growable borrow.
 -}
 copyToVector ::
+  forall v a α β bk w.
   (G.Vector v a, α >= β) =>
   Borrow bk α (GrowableVector v a) %1 ->
-  BO β (Ur (v a), Borrow bk α (GrowableVector v a))
+  BO' w β (Ur (v a), Borrow bk α (GrowableVector v a))
 {-# INLINE copyToVector #-}
 copyToVector =
   Unsafe.toLinear \vector@(UnsafeAlias growable) -> Control.do
@@ -294,7 +295,7 @@ copyToVector =
       NonLinear.pure (Ur snapshot, vector)
 
 -- | Read the header inside 'BO'.
-readHeader :: GrowableVector v a -> BO β (Ur (Int, G.Mutable v RealWorld a))
+readHeader :: forall v a β w. GrowableVector v a -> BO' w β (Ur (Int, G.Mutable v RealWorld a))
 {-# INLINE readHeader #-}
 -- See Note [Growable header reads] in "Data.Vector.Mutable.Growable.Linear.Borrow.Internal".
 readHeader (GrowableVector ref) =
@@ -303,10 +304,11 @@ readHeader (GrowableVector ref) =
 
 -- | Read, transform and write back the header inside 'BO'.
 withHeader ::
+  forall α β v a result w.
   (α >= β) =>
-  (Header v a %1 -> BO β (result, Header v a)) %1 ->
+  (Header v a %1 -> BO' w β (result, Header v a)) %1 ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (result, Mut α (GrowableVector v a))
+  BO' w β (result, Mut α (GrowableVector v a))
 {-# INLINE withHeader #-}
 -- See Note [Growable header reads] in "Data.Vector.Mutable.Growable.Linear.Borrow.Internal".
 withHeader =
@@ -317,7 +319,7 @@ withHeader =
     Control.pure (result, vector)
 
 -- | Read an element of a buffer view obtained from 'readHeader'.
-readElement :: (G.Vector v a) => G.Mutable v RealWorld a -> Int -> BO β (Ur a)
+readElement :: forall v a β w. (G.Vector v a) => G.Mutable v RealWorld a -> Int -> BO' w β (Ur a)
 {-# INLINE readElement #-}
 readElement buffer index = unsafeSystemIOToBO do
   value <- GM.unsafeRead buffer index
@@ -325,9 +327,10 @@ readElement buffer index = unsafeSystemIOToBO do
 
 -- | \(O(1)\). Return the number of initialized elements and thread the borrow.
 size ::
+  forall α β bk v a w.
   (α >= β) =>
   Borrow bk α (GrowableVector v a) %1 ->
-  BO β (Ur Int, Borrow bk α (GrowableVector v a))
+  BO' w β (Ur Int, Borrow bk α (GrowableVector v a))
 {-# INLINE size #-}
 size =
   Unsafe.toLinear \vector@(UnsafeAlias growable) -> Control.do
@@ -336,9 +339,10 @@ size =
 
 -- | \(O(1)\). Return the backing allocation size and thread the borrow.
 capacity ::
+  forall v a α β bk w.
   (G.Vector v a, α >= β) =>
   Borrow bk α (GrowableVector v a) %1 ->
-  BO β (Ur Int, Borrow bk α (GrowableVector v a))
+  BO' w β (Ur Int, Borrow bk α (GrowableVector v a))
 {-# INLINE capacity #-}
 capacity =
   Unsafe.toLinear \vector@(UnsafeAlias growable) -> Control.do
@@ -347,10 +351,11 @@ capacity =
 
 -- | Read an initialized element and thread the growable borrow.
 get ::
+  forall v a α β bk w.
   (HasCallStack, G.Vector v a, α >= β) =>
   Int ->
   Borrow bk α (GrowableVector v a) %1 ->
-  BO β (Ur a, Borrow bk α (GrowableVector v a))
+  BO' w β (Ur a, Borrow bk α (GrowableVector v a))
 {-# INLINE get #-}
 get index =
   Unsafe.toLinear \vector@(UnsafeAlias growable) -> Control.do
@@ -367,10 +372,11 @@ get index =
 
 -- | Unchecked 'get'. The index must satisfy @0 <= index < size@.
 unsafeGet ::
+  forall v a α β bk w.
   (G.Vector v a, α >= β) =>
   Int ->
   Borrow bk α (GrowableVector v a) %1 ->
-  BO β (Ur a, Borrow bk α (GrowableVector v a))
+  BO' w β (Ur a, Borrow bk α (GrowableVector v a))
 {-# INLINE unsafeGet #-}
 unsafeGet index =
   Unsafe.toLinear \vector@(UnsafeAlias growable) -> Control.do
@@ -379,25 +385,28 @@ unsafeGet index =
 
 -- | Read the first initialized element.
 head ::
+  forall v a α β bk w.
   (HasCallStack, G.Vector v a, α >= β) =>
   Borrow bk α (GrowableVector v a) %1 ->
-  BO β (Ur a, Borrow bk α (GrowableVector v a))
+  BO' w β (Ur a, Borrow bk α (GrowableVector v a))
 {-# INLINE head #-}
 head = get 0
 
 -- | Unchecked 'head'. The vector must be non-empty.
 unsafeHead ::
+  forall v a α β bk w.
   (G.Vector v a, α >= β) =>
   Borrow bk α (GrowableVector v a) %1 ->
-  BO β (Ur a, Borrow bk α (GrowableVector v a))
+  BO' w β (Ur a, Borrow bk α (GrowableVector v a))
 {-# INLINE unsafeHead #-}
 unsafeHead = unsafeGet 0
 
 -- | Read the last initialized element.
 last ::
+  forall v a α β bk w.
   (HasCallStack, G.Vector v a, α >= β) =>
   Borrow bk α (GrowableVector v a) %1 ->
-  BO β (Ur a, Borrow bk α (GrowableVector v a))
+  BO' w β (Ur a, Borrow bk α (GrowableVector v a))
 {-# INLINE last #-}
 last =
   Unsafe.toLinear \vector@(UnsafeAlias growable) -> Control.do
@@ -408,9 +417,10 @@ last =
 
 -- | Unchecked 'last'. The vector must be non-empty.
 unsafeLast ::
+  forall v a α β bk w.
   (G.Vector v a, α >= β) =>
   Borrow bk α (GrowableVector v a) %1 ->
-  BO β (Ur a, Borrow bk α (GrowableVector v a))
+  BO' w β (Ur a, Borrow bk α (GrowableVector v a))
 {-# INLINE unsafeLast #-}
 unsafeLast =
   Unsafe.toLinear \vector@(UnsafeAlias growable) -> Control.do
@@ -419,10 +429,11 @@ unsafeLast =
 
 -- | Read an initialized element through a shared borrow.
 copyAt ::
+  forall v a α β w.
   (HasCallStack, G.Vector v a, α >= β) =>
   Int ->
   Share α (GrowableVector v a) ->
-  BO β (Ur a)
+  BO' w β (Ur a)
 {-# INLINE copyAt #-}
 copyAt index (UnsafeAlias growable) = Control.do
   Ur (logicalSize, buffer) <- readHeader growable
@@ -438,10 +449,11 @@ copyAt index (UnsafeAlias growable) = Control.do
 
 -- | Unchecked 'copyAt'. The index must satisfy @0 <= index < size@.
 unsafeCopyAt ::
+  forall v a α β w.
   (G.Vector v a, α >= β) =>
   Int ->
   Share α (GrowableVector v a) ->
-  BO β (Ur a)
+  BO' w β (Ur a)
 {-# INLINE unsafeCopyAt #-}
 unsafeCopyAt index (UnsafeAlias growable) = Control.do
   Ur (_, buffer) <- readHeader growable
@@ -449,29 +461,32 @@ unsafeCopyAt index (UnsafeAlias growable) = Control.do
 
 -- | Read an initialized element and retain the mutable growable borrow.
 copyAtMut ::
+  forall v a α β w.
   (HasCallStack, G.Vector v a, α >= β) =>
   Int ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (Ur a, Mut α (GrowableVector v a))
+  BO' w β (Ur a, Mut α (GrowableVector v a))
 {-# INLINE copyAtMut #-}
 copyAtMut = get
 
 -- | Unchecked 'copyAtMut'. The index must satisfy @0 <= index < size@.
 unsafeCopyAtMut ::
+  forall v a α β w.
   (G.Vector v a, α >= β) =>
   Int ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (Ur a, Mut α (GrowableVector v a))
+  BO' w β (Ur a, Mut α (GrowableVector v a))
 {-# INLINE unsafeCopyAtMut #-}
 unsafeCopyAtMut = unsafeGet
 
 -- | Replace an initialized element and return the displaced value.
 set ::
+  forall v a α β w.
   (HasCallStack, G.Vector v a, α >= β) =>
   Int ->
   a ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (Ur a, Mut α (GrowableVector v a))
+  BO' w β (Ur a, Mut α (GrowableVector v a))
 {-# INLINE set #-}
 set index value =
   Unsafe.toLinear \vector@(UnsafeAlias growable) -> Control.do
@@ -490,11 +505,12 @@ set index value =
 
 -- | Unchecked 'set'. The index must satisfy @0 <= index < size@.
 unsafeSet ::
+  forall v a α β w.
   (G.Vector v a, α >= β) =>
   Int ->
   a ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (Ur a, Mut α (GrowableVector v a))
+  BO' w β (Ur a, Mut α (GrowableVector v a))
 {-# INLINE unsafeSet #-}
 unsafeSet index value =
   Unsafe.toLinear \vector@(UnsafeAlias growable) -> Control.do
@@ -505,11 +521,12 @@ unsafeSet index value =
 
 -- | Replace an initialized element and discard the displaced GC-owned value.
 write ::
+  forall v a α β w.
   (HasCallStack, G.Vector v a, α >= β) =>
   Int ->
   a ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (Mut α (GrowableVector v a))
+  BO' w β (Mut α (GrowableVector v a))
 {-# INLINE write #-}
 write index value =
   Unsafe.toLinear \vector@(UnsafeAlias growable) -> Control.do
@@ -528,11 +545,12 @@ write index value =
 
 -- | Unchecked 'write'. The index must satisfy @0 <= index < size@.
 unsafeWrite ::
+  forall v a α β w.
   (G.Vector v a, α >= β) =>
   Int ->
   a ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (Mut α (GrowableVector v a))
+  BO' w β (Mut α (GrowableVector v a))
 {-# INLINE unsafeWrite #-}
 unsafeWrite index value =
   Unsafe.toLinear \vector@(UnsafeAlias growable) -> Control.do
@@ -543,11 +561,12 @@ unsafeWrite index value =
 
 -- | Transform an initialized element and return an unrestricted result.
 update ::
+  forall v a α β result w.
   (HasCallStack, G.Vector v a, α >= β) =>
   Int ->
-  (a -> BO β (Ur result, Ur a)) ->
+  (a -> BO' w β (Ur result, Ur a)) ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (Ur result, Mut α (GrowableVector v a))
+  BO' w β (Ur result, Mut α (GrowableVector v a))
 {-# INLINE update #-}
 update index action =
   Unsafe.toLinear \vector@(UnsafeAlias growable) -> Control.do
@@ -564,11 +583,12 @@ update index action =
 
 -- | Unchecked 'update'. The index must satisfy @0 <= index < size@.
 unsafeUpdate ::
+  forall v a α β result w.
   (G.Vector v a, α >= β) =>
   Int ->
-  (a -> BO β (Ur result, Ur a)) ->
+  (a -> BO' w β (Ur result, Ur a)) ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (Ur result, Mut α (GrowableVector v a))
+  BO' w β (Ur result, Mut α (GrowableVector v a))
 {-# INLINE unsafeUpdate #-}
 unsafeUpdate index action =
   Unsafe.toLinear \vector@(UnsafeAlias growable) -> Control.do
@@ -577,12 +597,13 @@ unsafeUpdate index action =
 
 -- | Update an element of a buffer view obtained from 'readHeader', then hand back the growable borrow.
 updateElement ::
+  forall v a β result α w.
   (G.Vector v a) =>
   G.Mutable v RealWorld a ->
   Int ->
-  (a -> BO β (Ur result, Ur a)) ->
+  (a -> BO' w β (Ur result, Ur a)) ->
   Mut α (GrowableVector v a) ->
-  BO β (Ur result, Mut α (GrowableVector v a))
+  BO' w β (Ur result, Mut α (GrowableVector v a))
 {-# INLINE updateElement #-}
 updateElement buffer index action vector = Control.do
   Ur value <- readElement buffer index
@@ -592,11 +613,12 @@ updateElement buffer index action vector = Control.do
 
 -- | Transform an initialized element.
 modify ::
+  forall v a α β w.
   (HasCallStack, G.Vector v a, α >= β) =>
   Int ->
   (a -> a) ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (Mut α (GrowableVector v a))
+  BO' w β (Mut α (GrowableVector v a))
 {-# INLINE modify #-}
 modify index function vector = Control.do
   (Ur (), vector) <-
@@ -608,11 +630,12 @@ modify index function vector = Control.do
 
 -- | Swap two initialized elements.
 swap ::
+  forall v a α β w.
   (HasCallStack, G.Vector v a, α >= β) =>
   Mut α (GrowableVector v a) %1 ->
   Int ->
   Int ->
-  BO β (Mut α (GrowableVector v a))
+  BO' w β (Mut α (GrowableVector v a))
 {-# INLINE swap #-}
 swap =
   Unsafe.toLinear \vector@(UnsafeAlias growable) first second -> Control.do
@@ -631,11 +654,12 @@ swap =
 
 -- | Unchecked 'swap'. Both indices must satisfy @0 <= index < size@.
 unsafeSwap ::
+  forall v a α β w.
   (G.Vector v a, α >= β) =>
   Mut α (GrowableVector v a) %1 ->
   Int ->
   Int ->
-  BO β (Mut α (GrowableVector v a))
+  BO' w β (Mut α (GrowableVector v a))
 {-# INLINE unsafeSwap #-}
 unsafeSwap =
   Unsafe.toLinear \vector@(UnsafeAlias growable) first second -> Control.do
@@ -650,10 +674,11 @@ The request must be non-negative. Logical size and initialized contents do not
 change.
 -}
 reserve ::
+  forall v a α β w.
   (HasCallStack, G.Vector v a, α >= β) =>
   Int ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (Mut α (GrowableVector v a))
+  BO' w β (Mut α (GrowableVector v a))
 {-# INLINE reserve #-}
 reserve requested vector
   | requested < 0 =
@@ -673,10 +698,11 @@ reserve requested vector
 The additional amount must be non-negative.
 -}
 reserveAdditional ::
+  forall v a α β w.
   (HasCallStack, G.Vector v a, α >= β) =>
   Int ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (Mut α (GrowableVector v a))
+  BO' w β (Mut α (GrowableVector v a))
 {-# INLINE reserveAdditional #-}
 reserveAdditional additional vector
   | additional < 0 =
@@ -698,10 +724,11 @@ reserveAdditional additional vector
 
 -- | Append one unrestricted element to the initialized prefix.
 push ::
+  forall v a α β w.
   (HasCallStack, G.Vector v a, α >= β) =>
   a ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (Mut α (GrowableVector v a))
+  BO' w β (Mut α (GrowableVector v a))
 {-# INLINE push #-}
 push value vector = Control.do
   ((), vector) <-
@@ -719,10 +746,11 @@ push value vector = Control.do
 
 -- | Append all elements of an immutable vector.
 extend ::
+  forall v a α β w.
   (HasCallStack, G.Vector v a, α >= β) =>
   v a ->
   Mut α (GrowableVector v a) %1 ->
-  BO β (Mut α (GrowableVector v a))
+  BO' w β (Mut α (GrowableVector v a))
 {-# INLINE extend #-}
 extend source vector = Control.do
   ((), vector) <-
@@ -752,11 +780,12 @@ copyImmutable source offset target =
     source
 
 copyImmutableInto ::
+  forall v a β w.
   (G.Vector v a) =>
   v a ->
   Int ->
   G.Mutable v RealWorld a %1 ->
-  BO β (G.Mutable v RealWorld a)
+  BO' w β (G.Mutable v RealWorld a)
 {-# INLINE copyImmutableInto #-}
 copyImmutableInto source offset =
   Unsafe.toLinear \target -> unsafeSystemIOToBO do
@@ -764,11 +793,12 @@ copyImmutableInto source offset =
     NonLinear.pure target
 
 writeAt ::
+  forall v a β w.
   (G.Vector v a) =>
   Int ->
   a ->
   G.Mutable v RealWorld a %1 ->
-  BO β (G.Mutable v RealWorld a)
+  BO' w β (G.Mutable v RealWorld a)
 {-# INLINE writeAt #-}
 writeAt index value =
   Unsafe.toLinear \target -> unsafeSystemIOToBO do
@@ -776,11 +806,12 @@ writeAt index value =
     NonLinear.pure target
 
 growTo ::
+  forall v a β w.
   (G.Vector v a) =>
   Int ->
   Int ->
   G.Mutable v RealWorld a %1 ->
-  BO β (G.Mutable v RealWorld a)
+  BO' w β (G.Mutable v RealWorld a)
 {-# INLINE growTo #-}
 growTo =
   Unsafe.toLinear3 \logicalSize requested buffer ->
@@ -820,9 +851,10 @@ Each call performs one header read inside 'BO', so the prefix it sees is the one
 A shared result is bound linearly, like the result of any 'BO' action, while readers such as 'Data.Vector.Generic.Mutable.Linear.Borrow.Unrestricted.copyAt' take a 'Share' unrestricted, so 'move' it before its first read: @Ur content \<- move Control.\<$\> getContents shared@.
 -}
 getContents ::
+  forall v a α β bk w.
   (G.Vector v a, α >= β) =>
   Borrow bk α (GrowableVector v a) %1 ->
-  BO β (Borrow bk α (Fixed.Vector v a))
+  BO' w β (Borrow bk α (Fixed.Vector v a))
 {-# INLINE getContents #-}
 getContents =
   Unsafe.toLinear \(UnsafeAlias growable) -> Control.do
@@ -841,13 +873,14 @@ callers may use 'move' to regain unrestricted use. A mutable growable borrow is
 restored only after the callback result is produced and the fixed view ends.
 -}
 withContent ::
+  forall v a bk α result w.
   (G.Vector v a) =>
   Borrow bk α (GrowableVector v a) %1 ->
   ( forall β.
     Borrow bk (β /\ α) (Fixed.Vector v a) %1 ->
-    BO (β /\ α) result
+    BO' w (β /\ α) result
   ) %1 ->
-  BO α (result, Borrow bk α (GrowableVector v a))
+  BO' w α (result, Borrow bk α (GrowableVector v a))
 {-# INLINE withContent #-}
 withContent =
   Unsafe.toLinear2 \vector action ->
@@ -858,7 +891,7 @@ withContent =
     -- the result type cannot mention the fresh lifetime. Only then is the
     -- original growable occurrence restored. This is a normal-return
     -- guarantee; the module promises no owner recovery after an exception.
-    -- The growable borrow is handed back through `reviveAlias`, as the scalar delimiters do: see Note [Restoring a borrow must break its Core identity] in "Control.Monad.Borrow.Pure.BO.Internal".
+    -- The growable borrow is handed back through `reviveAlias`, as the scalar delimiters do: see Note [Restoring a borrow must break its Core identity] in "Control.Monad.Borrow.Internal".
     unsafeSrunBO_ Control.do
       contents <- getContents (Unsafe.coerce vector)
       result <- action contents
@@ -866,13 +899,14 @@ withContent =
 
 -- | A result-discarding variant of 'withContent'.
 withContent_ ::
+  forall v a result bk α w.
   (G.Vector v a, Consumable result) =>
   Borrow bk α (GrowableVector v a) %1 ->
   ( forall β.
     Borrow bk (β /\ α) (Fixed.Vector v a) %1 ->
-    BO (β /\ α) result
+    BO' w (β /\ α) result
   ) %1 ->
-  BO α (Borrow bk α (GrowableVector v a))
+  BO' w α (Borrow bk α (GrowableVector v a))
 {-# INLINE withContent_ #-}
 withContent_ vector action =
   withContent vector action Control.<&> \(result, vector) ->
